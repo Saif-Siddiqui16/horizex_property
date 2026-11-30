@@ -184,16 +184,15 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
                 />
               </label>
 
-              {/* Company Logo URL (Commented out per request) */}
-              {/* <label className="flex flex-col gap-1.5 text-[13px] mb-3.5 text-slate-700">
-                Company Logo URL
+              <label className="flex flex-col gap-1.5 text-[13px] mb-3.5 text-slate-700">
+                Company Logo URL / Cloudinary Asset
                 <input
                   value={settings.companyLogo || ''}
                   onChange={(e) => saveSetting('companyLogo', e.target.value)}
-                  placeholder="https://example.com/logo.png"
+                  placeholder="https://res.cloudinary.com/... or /assets/new_logo.jpeg"
                   className="h-[38px] px-2.5 rounded-lg border border-slate-200 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all font-medium text-slate-900"
                 />
-              </label> */}
+              </label>
 
               <label className="flex flex-col gap-1.5 text-[13px] mb-3.5 text-slate-700">
                 Company Phone

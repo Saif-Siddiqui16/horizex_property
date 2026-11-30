@@ -203,6 +203,13 @@ export const Profile = () => {
             if (newPhotoUrl) {
                 localStorage.setItem('companyLogoUrl', newPhotoUrl);
                 window.dispatchEvent(new CustomEvent('logoUpdated', { detail: { logoUrl: newPhotoUrl } }));
+                
+                // Persist company logo to backend database & Cloudinary
+                try {
+                    await api.post('/api/admin/settings', { companyLogo: newPhotoUrl });
+                } catch (settingsErr) {
+                    console.warn('Backend settings logo sync notice:', settingsErr);
+                }
             }
 
             setMessage({ type: 'success', text: 'Profile updated successfully!' });

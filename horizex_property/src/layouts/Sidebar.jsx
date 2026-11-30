@@ -1,5 +1,6 @@
 import { clearWorkspaceTabs } from '../context/WorkspaceContext';
 import React, { useState, useEffect } from "react";
+import api from '../api/client';
 import { useSelector } from 'react-redux';
 import { selectCurrentUser, selectUserPermissions } from '../store/authSlice';
 import { NavLink, useLocation, Link, useNavigate } from "react-router-dom";
@@ -279,10 +280,28 @@ const NavItem = ({ item, depth = 0, onClose }) => {
 export const Sidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const [logoUrl, setLogoUrl] = useState(() => {
-    return localStorage.getItem('companyLogoUrl') || JSON.parse(localStorage.getItem('user') || '{}').profilePictureUrl || '/assets/logo.png';
+    const stored = localStorage.getItem('companyLogoUrl');
+    if (stored && stored !== 'null' && stored !== 'undefined') return stored;
+    try {
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      if (user?.profilePictureUrl) return user.profilePictureUrl;
+    } catch (e) {}
+    return '/assets/new_logo.jpeg';
   });
 
   useEffect(() => {
+    const fetchServerBranding = async () => {
+      try {
+        const res = await api.get('/api/public/branding');
+        const serverLogo = res.data?.data?.companyLogo || res.data?.companyLogo;
+        if (serverLogo && serverLogo !== 'https://example.com/logo.png') {
+          setLogoUrl(serverLogo);
+          localStorage.setItem('companyLogoUrl', serverLogo);
+        }
+      } catch (err) {}
+    };
+    fetchServerBranding();
+
     const handleLogoUpdate = (e) => {
       const newLogo = e.detail?.logoUrl || localStorage.getItem('companyLogoUrl') || JSON.parse(localStorage.getItem('user') || '{}').profilePictureUrl;
       if (newLogo) setLogoUrl(newLogo);
@@ -347,8 +366,8 @@ export const Sidebar = ({ isOpen, onClose }) => {
       )}>
         <div className="h-14 sm:h-16 flex items-center px-4 lg:px-6 justify-between shrink-0 border-b border-zinc-800/50">
           <Link to="/dashboard" className="flex items-center gap-3">
-            <div className="bg-white rounded-full p-0.5 shadow-md shrink-0 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center overflow-hidden">
-              <img src={logoUrl} alt="Horizex Logo" className="h-10 w-10 sm:h-11 sm:w-11 object-contain" onError={(e) => { e.currentTarget.src = '/assets/logo.png'; }} />
+            <div className="bg-white rounded-full p-1 shadow-md shrink-0 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center overflow-hidden">
+              <img src={logoUrl || '/assets/new_logo.jpeg'} alt="Horizex Logo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.src = '/assets/new_logo.jpeg'; }} />
             </div>
             <div className="flex flex-col">
               <span className="text-base font-black text-white uppercase tracking-wider leading-none">Horizex</span>

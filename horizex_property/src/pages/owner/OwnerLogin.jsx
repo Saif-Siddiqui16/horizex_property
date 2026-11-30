@@ -56,8 +56,8 @@ export const OwnerLogin = () => {
                 <div className="w-full max-w-[400px] bg-white/95 backdrop-blur-md border border-slate-100 rounded-[22px] p-6 md:p-8 shadow-float flex flex-col my-auto">
 
                     <div className="flex items-center gap-3 mb-5">
-                        <div className="bg-white border border-slate-200 shadow-md rounded-full p-0.5 shrink-0 w-20 h-20 flex items-center justify-center overflow-hidden">
-                            <img src="/assets/logo.png" alt="Horizex Logo" className="h-19 w-19 object-contain" />
+                        <div className="bg-white border border-slate-200 shadow-md rounded-full p-1 shrink-0 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center overflow-hidden">
+                            <img src="/assets/new_logo.jpeg" alt="Horizex Logo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.src = '/assets/logo.png'; }} />
                         </div>
                         <div className="flex flex-col">
                             <span className="text-sm font-black text-slate-800 uppercase tracking-wider">Horizex Group</span>
