@@ -36,132 +36,32 @@ const DEFAULT_REPORTS = [
         type: 'monthly_summary',
         title: 'Monthly Operating Statement',
         description: 'Comprehensive month-by-month rental revenues, operating deductions, and net distribution totals.',
-        lastGenerated: 'Nov 18, 2026',
-        data: [
-            {
-                id: 'mos-1',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'RENT PAYMENT',
-                category: 'Residential Rent (Unit 101)',
-                amount: 5000,
-                gross: 5000,
-                deductions: 400,
-                net: 4600,
-                status: 'PAID'
-            },
-            {
-                id: 'mos-2',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'SECURITY DEPOSIT',
-                category: 'Tenant Escrow Reserve (Unit 102)',
-                amount: 1000,
-                gross: 1000,
-                deductions: 0,
-                net: 1000,
-                status: 'PAID'
-            }
-        ]
+        lastGenerated: '—',
+        data: []
     },
     {
         id: 'annual_overview',
         type: 'annual_overview',
         title: 'Annual Portfolio Performance',
         description: 'Year-to-date annualized yield analysis, occupancy health, and historical performance tracking.',
-        lastGenerated: 'Nov 18, 2026',
-        data: [
-            {
-                id: 'app-1',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'ANNUAL YIELD - UNIT 101 (9.2% CAP)',
-                category: 'Annualized Revenue & Yield Analysis',
-                amount: 60000,
-                gross: 60000,
-                deductions: 4800,
-                net: 55200,
-                status: 'PAID'
-            },
-            {
-                id: 'app-2',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'ANNUAL YIELD - UNIT 102 (8.5% CAP)',
-                category: 'Annualized Revenue & Yield Analysis',
-                amount: 12000,
-                gross: 12000,
-                deductions: 1200,
-                net: 10800,
-                status: 'PAID'
-            }
-        ]
+        lastGenerated: '—',
+        data: []
     },
     {
         id: 'occupancy_stats',
         type: 'occupancy_stats',
         title: 'Occupancy & Turnover Analytics',
         description: 'Detailed unit-by-unit occupancy census, average lease duration, and turnover pipeline overview.',
-        lastGenerated: 'Nov 18, 2026',
-        data: [
-            {
-                id: 'occ-1',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'OCCUPIED LEASE - UNIT 101 (2 BED)',
-                category: 'Active 12-Month Lease • Low Turnover Risk',
-                amount: 5000,
-                gross: 5000,
-                deductions: 0,
-                net: 5000,
-                status: 'PAID'
-            },
-            {
-                id: 'occ-2',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'OCCUPIED LEASE - UNIT 102 (1 BED)',
-                category: 'Active 12-Month Lease • Verified Resident',
-                amount: 1000,
-                gross: 1000,
-                deductions: 0,
-                net: 1000,
-                status: 'PAID'
-            }
-        ]
+        lastGenerated: '—',
+        data: []
     },
     {
         id: 'tax_statement',
         type: 'tax_statement',
         title: 'Fiscal Tax & Assessment Summary',
         description: 'Certified financial statements tailored for annual revenue service filing and property tax assessments.',
-        lastGenerated: 'Nov 18, 2026',
-        data: [
-            {
-                id: 'tax-1',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'FISCAL TAX YEAR 2026 (ROLL-84920)',
-                category: 'Certified Revenue Statement • Compliant',
-                amount: 72000,
-                gross: 72000,
-                deductions: 5800,
-                net: 66200,
-                status: 'PAID'
-            },
-            {
-                id: 'tax-2',
-                property: 'TestBuilding',
-                date: '2026-11-18',
-                type: 'FISCAL TAX YEAR 2025 (ROLL-84920)',
-                category: 'Official Record Filed • Certified',
-                amount: 68500,
-                gross: 68500,
-                deductions: 5400,
-                net: 63100,
-                status: 'PAID'
-            }
-        ]
+        lastGenerated: '—',
+        data: []
     }
 ];
 
@@ -193,10 +93,7 @@ export const OwnerReports = () => {
                 : DEFAULT_REPORTS;
 
             const mapped = reports.map((r, i) => {
-                const defaultMatch = DEFAULT_REPORTS.find(dr => dr.type === r.type) || DEFAULT_REPORTS[i];
-                const reportData = (Array.isArray(r.data) && r.data.length > 0)
-                    ? r.data
-                    : (defaultMatch?.data || []);
+                const reportData = Array.isArray(r.data) ? r.data : [];
 
                 return {
                     ...r,
@@ -212,7 +109,8 @@ export const OwnerReports = () => {
             const mapped = DEFAULT_REPORTS.map(r => ({
                 ...r,
                 icon: ICON_MAP[r.type] || FileText,
-                ...COLOR_MAP[r.type]
+                ...COLOR_MAP[r.type],
+                data: []
             }));
             setAvailableReports(mapped);
         } finally {
@@ -434,7 +332,7 @@ export const OwnerReports = () => {
                                                         className="flex items-center gap-1.5 h-11 px-4 rounded-xl font-black text-[10px] uppercase tracking-widest border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                                                     >
                                                         <Eye size={14} />
-                                                        <span>{isExpanded ? 'Hide Data' : 'View Data (2)'}</span>
+                                                        <span>{isExpanded ? 'Hide Data' : `View Data (${rows.length})`}</span>
                                                         {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                                                     </button>
 
@@ -488,10 +386,10 @@ export const OwnerReports = () => {
                                                 <div className="p-4 md:px-8 md:py-5 border-b border-slate-50 flex items-center justify-between bg-slate-50/30">
                                                     <div className="flex items-center gap-3">
                                                         <h5 className="text-sm md:text-base font-black text-slate-800 tracking-tight italic uppercase">
-                                                            {report.title}
+                                                             {report.title}
                                                         </h5>
                                                         <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-600 text-[9px] font-black uppercase tracking-widest border border-indigo-100 italic">
-                                                            {report.type === 'monthly_summary' ? 'NOVEMBER 2026' : '2 VERIFIED RECORDS'}
+                                                            {report.type === 'monthly_summary' ? 'NOVEMBER 2026' : `${rows.length} ${rows.length === 1 ? 'RECORD' : 'RECORDS'}`}
                                                         </span>
                                                     </div>
                                                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest hidden sm:inline">
@@ -511,40 +409,48 @@ export const OwnerReports = () => {
                                                             </tr>
                                                         </thead>
                                                         <tbody className="divide-y divide-slate-50">
-                                                            {rows.map((item, itemIdx) => (
-                                                                <tr key={item.id || itemIdx} className="hover:bg-slate-50/50 transition-colors">
-                                                                    <td className="px-8 py-5 font-black italic text-slate-800 text-sm">
-                                                                        {item.property || 'TestBuilding'}
-                                                                    </td>
-                                                                    <td className="px-8 py-5 text-xs font-bold text-slate-500">
-                                                                        {item.date || '2026-11-18'}
-                                                                    </td>
-                                                                    <td className="px-8 py-5">
-                                                                        <p className="text-xs font-black uppercase tracking-tight text-slate-700">{item.type}</p>
-                                                                        {item.category && (
-                                                                            <p className="text-[10px] font-medium text-slate-400 mt-0.5">{item.category}</p>
-                                                                        )}
-                                                                    </td>
-                                                                    <td className="px-8 py-5 text-sm font-black italic text-slate-900 text-right">
-                                                                        ${Number(item.amount || item.gross || 0).toLocaleString()}
-                                                                    </td>
-                                                                    <td className="px-8 py-5 text-center">
-                                                                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 text-[9px] font-black tracking-widest uppercase">
-                                                                            {item.status || 'PAID'}
-                                                                        </span>
-                                                                    </td>
-                                                                    <td className="px-8 py-5 text-center">
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleDownloadPDF(report, item)}
-                                                                            title="Download Statement"
-                                                                            className="p-1 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors inline-flex items-center justify-center cursor-pointer"
-                                                                        >
-                                                                            <FileText size={18} />
-                                                                        </button>
+                                                            {rows.length === 0 ? (
+                                                                <tr>
+                                                                    <td colSpan={6} className="px-8 py-8 text-center text-slate-400 text-sm font-medium italic">
+                                                                        No records found for this report period.
                                                                     </td>
                                                                 </tr>
-                                                            ))}
+                                                            ) : (
+                                                                rows.map((item, itemIdx) => (
+                                                                    <tr key={item.id || itemIdx} className="hover:bg-slate-50/50 transition-colors">
+                                                                        <td className="px-8 py-5 font-black italic text-slate-800 text-sm">
+                                                                            {item.property || 'TestBuilding'}
+                                                                        </td>
+                                                                        <td className="px-8 py-5 text-xs font-bold text-slate-500">
+                                                                            {item.date || '2026-11-18'}
+                                                                        </td>
+                                                                        <td className="px-8 py-5">
+                                                                            <p className="text-xs font-black uppercase tracking-tight text-slate-700">{item.type}</p>
+                                                                            {item.category && (
+                                                                                <p className="text-[10px] font-medium text-slate-400 mt-0.5">{item.category}</p>
+                                                                            )}
+                                                                        </td>
+                                                                        <td className="px-8 py-5 text-sm font-black italic text-slate-900 text-right">
+                                                                            ${Number(item.amount || item.gross || 0).toLocaleString()}
+                                                                        </td>
+                                                                        <td className="px-8 py-5 text-center">
+                                                                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 text-[9px] font-black tracking-widest uppercase">
+                                                                                {item.status || 'PAID'}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="px-8 py-5 text-center">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleDownloadPDF(report, item)}
+                                                                                title="Download Statement"
+                                                                                className="p-1 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors inline-flex items-center justify-center cursor-pointer"
+                                                                            >
+                                                                                <FileText size={18} />
+                                                                            </button>
+                                                                        </td>
+                                                                    </tr>
+                                                                ))
+                                                            )}
                                                         </tbody>
                                                     </table>
                                                 </div>

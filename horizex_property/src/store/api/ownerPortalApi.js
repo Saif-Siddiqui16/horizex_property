@@ -74,12 +74,23 @@ export const ownerPortalApi = masterApi.injectEndpoints({
       transformResponse: (res) => (res?.data !== undefined ? res.data : res),
       invalidatesTags: [{ type: 'OwnerChat', id: 'HISTORY' }],
     }),
+
+    updateOwnerProfile: builder.mutation({
+      query: (body) => ({
+        url: '/owner/profile',
+        method: 'PUT',
+        body,
+      }),
+      transformResponse: (res) => (res?.data !== undefined ? res.data : res),
+      invalidatesTags: [{ type: 'OwnerProfile', id: 'ME' }],
+    }),
   }),
   overrideExisting: false,
 });
 
 export const {
   useGetOwnerProfileQuery,
+  useUpdateOwnerProfileMutation,
   useGetOwnerDashboardStatsQuery,
   useGetOwnerFinancialPulseQuery,
   useGetOwnerPropertiesQuery,

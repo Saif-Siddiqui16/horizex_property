@@ -10,3 +10,4 @@ export * from './TenantVehicles';
 export * from './TenantChat';
 export * from './TenantInvite';
 export * from './TenantReports';
+export * from './TenantProfile';

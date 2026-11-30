@@ -14,7 +14,8 @@ import {
     CreditCard as PaymentIcon,
     MessageSquare,
     BarChart3,
-    Car
+    Car,
+    User
 } from "lucide-react";
 import clsx from "clsx";
 import { loggedOut } from "../store";
@@ -30,6 +31,7 @@ const TENANT_NAV_ITEMS = [
     { icon: MessageSquare, label: "Messages", path: "/tenant/communication" },
     { icon: Car, label: "My Vehicles", path: "/tenant/vehicles" },
     { icon: BarChart3, label: "Reports", path: "/tenant/reports" },
+    { icon: User, label: "My Profile", path: "/tenant/profile" },
 ];
 
 export const TenantSidebar = ({ isOpen, onClose }) => {

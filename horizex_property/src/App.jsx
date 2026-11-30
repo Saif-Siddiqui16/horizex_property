@@ -106,7 +106,8 @@ import {
   TenantVehicles,
   TenantChat,
   TenantInvite,
-  TenantReports
+  TenantReports,
+  TenantProfile
 } from "./pages/tenant";
 import { TenantLayout } from "./layouts/TenantLayout";
 
@@ -116,7 +117,8 @@ import { OwnerDashboard } from "./pages/owner/OwnerDashboard";
 import { OwnerProperties } from "./pages/owner/OwnerProperties";
 import { OwnerFinancials } from "./pages/owner/OwnerFinancials";
 import { OwnerReports } from "./pages/owner/OwnerReports";
-import { OwnerChat } from "./pages/owner/OwnerChat"; // Added
+import { OwnerChat } from "./pages/owner/OwnerChat";
+import { OwnerProfile } from "./pages/owner/OwnerProfile";
 import { OwnerLayout } from "./layouts/owner/OwnerLayout";
 
 function App() {
@@ -258,6 +260,7 @@ function App() {
             <Route path="/tenant/vehicles" element={<TenantVehicles />} />
             <Route path="/tenant/communication" element={<TenantChat />} />
             <Route path="/tenant/reports" element={<TenantReports />} />
+            <Route path="/tenant/profile" element={<TenantProfile />} />
           </Route>
         </Route>
 
@@ -270,7 +273,8 @@ function App() {
             <Route path="/owner/financials" element={<OwnerFinancials />} />
             <Route path="/owner/reports" element={<OwnerReports />} />
             <Route path="/owner/rent-roll" element={<RentRoll />} />
-            <Route path="/owner/communication" element={<OwnerChat />} /> {/* Added */}
+            <Route path="/owner/communication" element={<OwnerChat />} />
+            <Route path="/owner/profile" element={<OwnerProfile />} />
           </Route>
         </Route>
       </Routes>

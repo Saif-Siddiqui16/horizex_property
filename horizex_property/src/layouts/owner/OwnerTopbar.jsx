@@ -93,12 +93,16 @@ export const OwnerTopbar = ({ onMenuClick }) => {
                 </button>
 
                 {/* Profile */}
-                <div className="flex items-center gap-3 border-l border-slate-100 pl-3 md:pl-4">
+                <div
+                    onClick={() => navigate('/owner/profile')}
+                    className="flex items-center gap-3 border-l border-slate-100 pl-3 md:pl-4 cursor-pointer group"
+                    title="View & Edit Profile"
+                >
                     <div className="hidden md:flex flex-col items-end">
-                        <span className="text-xs font-black text-slate-800 uppercase tracking-tight">{ownerName}</span>
+                        <span className="text-xs font-black text-slate-800 uppercase tracking-tight group-hover:text-blue-600 transition-colors">{ownerName}</span>
                         <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{propertyName}</span>
                     </div>
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-400 text-white flex items-center justify-center text-xs font-black shadow-sm shrink-0 cursor-default">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-400 text-white flex items-center justify-center text-xs font-black shadow-sm shrink-0 group-hover:ring-2 group-hover:ring-blue-400 transition-all">
                         {ownerInitials}
                     </div>
                 </div>

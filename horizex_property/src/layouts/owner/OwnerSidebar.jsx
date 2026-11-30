@@ -11,7 +11,8 @@ import {
     LogOut,
     ShieldCheck,
     MessageSquare,
-    X
+    X,
+    User
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -65,6 +66,7 @@ export const OwnerSidebar = ({ isOpen, setIsOpen }) => {
         { icon: BarChart3, label: 'Reports', path: '/owner/reports' },
         { icon: FileSpreadsheet, label: 'Rent Roll', path: '/owner/rent-roll' },
         { icon: MessageSquare, label: 'Messages', path: '/owner/communication' },
+        { icon: User, label: 'My Profile', path: '/owner/profile' },
     ];
 
     return (

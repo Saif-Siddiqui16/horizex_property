@@ -159,11 +159,22 @@ export const tenantPortalApi = masterApi.injectEndpoints({
       transformResponse: (res) => (res?.data !== undefined ? res.data : res),
       providesTags: [{ type: 'TenantReports', id: 'ME' }],
     }),
+
+    updateTenantProfile: builder.mutation({
+      query: (body) => ({
+        url: '/tenant/profile',
+        method: 'PUT',
+        body,
+      }),
+      transformResponse: (res) => (res?.data !== undefined ? res.data : res),
+      invalidatesTags: [{ type: 'TenantProfile', id: 'ME' }],
+    }),
   }),
 });
 
 export const {
   useGetTenantProfileQuery,
+  useUpdateTenantProfileMutation,
   useGetTenantDashboardQuery,
   useGetTenantLeaseQuery,
   useGetTenantInvoicesQuery,
