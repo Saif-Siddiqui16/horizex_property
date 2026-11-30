@@ -125,7 +125,7 @@ export const Reports = () => {
   const [layoutModal, setLayoutModal] = useState(false);
 
   // Standard Reports State
-  const [selectedReport, setSelectedReport] = useState('Rent Roll');
+  const [selectedReport, setSelectedReport] = useState('Outstanding Balance');
   const [savedFilters, setSavedFilters] = useState(() => savedFilterService.getAll());
   const [filterName, setFilterName] = useState('');
   
@@ -161,7 +161,7 @@ export const Reports = () => {
   const [schedules, setSchedules] = useState(() => scheduledReportService.getAll());
   const [scheduleModal, setScheduleModal] = useState(false);
   const [newSchedule, setNewSchedule] = useState({
-    reportType: 'Rent Roll',
+    reportType: 'Outstanding Balance',
     recurrence: 'Weekly',
     recipients: '',
     format: 'PDF'
@@ -821,7 +821,7 @@ export const Reports = () => {
     e.preventDefault();
     try {
       scheduledReportService.create(newSchedule);
-      setNewSchedule({ reportType: 'Rent Roll', recurrence: 'Weekly', recipients: '', format: 'PDF' });
+      setNewSchedule({ reportType: 'Outstanding Balance', recurrence: 'Weekly', recipients: '', format: 'PDF' });
       setScheduleModal(false);
       setSchedules(scheduledReportService.getAll());
       alert('Report schedule configured.');
@@ -943,7 +943,7 @@ export const Reports = () => {
             <div className="flex flex-col gap-4 bg-white border border-slate-100 rounded-3xl p-4 shadow-card">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 pb-2">Financial Reports</span>
               <div className="flex flex-col gap-1 text-xs">
-                {['Rent Roll', 'Outstanding Balance', 'Rent Collection'].map(r => (
+                {['Outstanding Balance', 'Rent Collection'].map(r => (
                   <button 
                     key={r}
                     onClick={() => setSelectedReport(r)}

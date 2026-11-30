@@ -204,7 +204,7 @@ const navigate = useNavigate();
                                             <TicketStat icon={CheckCircle2} label="Resolved Tickets" value={inspection.tickets?.filter(t => t.status === 'Resolved').length || 0} color="bg-green-50 text-green-600" />
                                         </div>
                                         <button
-                                            onClick={() => navigate('/tickets')}
+                                            onClick={() => navigate('/maintenance')}
                                             className="w-full mt-8 py-3 rounded-2xl bg-gray-50 text-[11px] font-black text-gray-500 uppercase tracking-widest hover:bg-gray-100 transition-all border border-gray-100 shadow-inner"
                                         >
                                             View All Tickets

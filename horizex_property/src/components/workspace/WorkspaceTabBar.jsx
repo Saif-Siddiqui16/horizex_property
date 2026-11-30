@@ -96,13 +96,20 @@ export const WorkspaceTabBar = () => {
                                 key={win.id}
                                 data-active={isActive}
                                 onClick={() => switchToWindow(win)}
+                                onMouseDown={(e) => {
+                                    if (e.button === 1 && win.closable !== false && openWindows.length > 1) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        closeWindow(win.id, e);
+                                    }
+                                }}
                                 className={clsx(
                                     "group flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border transition-all duration-150 cursor-pointer shrink-0 max-w-[210px]",
                                     isActive
                                         ? "bg-white text-zinc-900 border-zinc-300 shadow-xs ring-1 ring-zinc-900/5 font-semibold"
                                         : "bg-zinc-200/50 text-zinc-600 border-transparent hover:bg-white/70 hover:text-zinc-800"
                                 )}
-                                title={win.title}
+                                title={win.closable !== false ? `${win.title} (Esc or Middle-click to close)` : win.title}
                             >
                                 {IconComponent && (
                                     <IconComponent
@@ -126,7 +133,7 @@ export const WorkspaceTabBar = () => {
                                                 ? "text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100"
                                                 : "text-transparent group-hover:text-zinc-400 hover:!text-zinc-800 hover:bg-zinc-200"
                                         )}
-                                        title="Close window (Ctrl+W)"
+                                        title="Close window (Esc / Ctrl+W)"
                                     >
                                         <X size={12} />
                                     </button>
@@ -172,6 +179,18 @@ export const WorkspaceTabBar = () => {
                 >
                     <ExternalLink size={13} />
                 </button>
+
+                {/* QUICK CLOSE ALL BUTTON */}
+                {openWindows.length > 1 && (
+                    <button
+                        onClick={closeAllWindows}
+                        className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-zinc-500 hover:text-red-600 hover:bg-red-50 rounded-md border border-transparent hover:border-red-200 transition-colors"
+                        title="Close all open windows"
+                    >
+                        <X size={12} />
+                        <span className="hidden lg:inline text-[11px]">Close All</span>
+                    </button>
+                )}
 
                 {/* OPTIONS DROPDOWN */}
                 <div className="relative" ref={menuRef}>

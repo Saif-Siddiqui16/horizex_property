@@ -379,6 +379,34 @@ export const WorkspaceProvider = ({ children }) => {
     }, []);
 
     useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                // If a modal/dialog is open, let modal close first
+                const hasOpenModal = document.querySelector('[role="dialog"], .modal-open, .fixed.inset-0.z-50, [data-modal="true"]');
+                if (hasOpenModal) {
+                    return;
+                }
+
+                // If currently focused on a form input/textarea/select, blur it
+                const tag = document.activeElement?.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) {
+                    document.activeElement.blur();
+                    return;
+                }
+
+                // Close active window if not dashboard
+                if (activeWindowId && activeWindowId !== '/dashboard') {
+                    e.preventDefault();
+                    closeWindow(activeWindowId);
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [activeWindowId, closeWindow]);
+
+    useEffect(() => {
         const handleClear = () => {
             resetWorkspace();
         };

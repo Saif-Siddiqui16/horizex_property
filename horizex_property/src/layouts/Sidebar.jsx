@@ -95,12 +95,6 @@ const NAV_ITEMS = [
   },
   {
     icon: FileText,
-    label: "Rent Roll",
-    tKey: "sidebar.rent_roll",
-    path: "/rent-roll"
-  },
-  {
-    icon: FileText,
     label: "Documents",
     tKey: "sidebar.documents",
     path: "/documents"
@@ -155,7 +149,11 @@ const NAV_ITEMS = [
     icon: PieChart,
     label: "Reports",
     tKey: "sidebar.reports",
-    path: "/reports"
+    path: "/reports",
+    children: [
+      { label: "Financial Reports", path: "/reports" },
+      { label: "Rent Roll", tKey: "sidebar.rent_roll", path: "/rent-roll" }
+    ]
   },
   {
     icon: MessageSquare,
@@ -184,12 +182,6 @@ const NAV_ITEMS = [
     label: "Maintenance",
     tKey: "sidebar.maintenance",
     path: "/maintenance"
-  },
-  {
-    icon: Wrench,
-    label: "Tickets",
-    tKey: "sidebar.tickets",
-    path: "/tickets"
   },
   {
     icon: Users,
@@ -434,6 +426,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
               'TAL Cases': 'TAL Cases',
               'Notes Hub': 'Notes Hub',
               'Reports': 'Reports',
+              'Financial Reports': 'Reports',
               'SMS Hub': 'Communication',
               'Communication': 'Communication',
               'Inbox': 'Inbox',

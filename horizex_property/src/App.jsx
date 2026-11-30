@@ -201,7 +201,7 @@ function App() {
             <Route path="/admin/email/composer" element={<EmailComposer />} />
             <Route path="/admin/email/templates" element={<EmailTemplates />} />
             <Route path="/admin/email/history" element={<EmailHistory />} />
-            <Route path="/tickets" element={<Tickets />} />
+            <Route path="/tickets" element={<Navigate to="/maintenance" replace />} />
             <Route path="/team-management" element={<TeamManagement />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/profile" element={<Profile />} />
