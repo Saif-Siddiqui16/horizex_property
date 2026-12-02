@@ -16,7 +16,7 @@ export const TenantLease = () => {
   const hasLease = Boolean(lease && lease.hasLease !== false && lease.id && lease.id !== 'DEMO-LEASE');
   const rentValue = Number(lease?.monthlyRent ?? lease?.rent ?? 0);
   const depositValue = Number(lease?.deposit ?? lease?.securityDeposit ?? 0);
-  const adminPhone = lease?.adminPhone || 'N/A';
+  const adminPhone = lease?.adminPhone || 'Not Available';
 
   return (
     <div className="w-full space-y-8 anim-slide-up">
@@ -42,8 +42,8 @@ export const TenantLease = () => {
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Lease Property</p>
-                  <h4 className="text-lg font-bold text-slate-800">{lease.property || 'Property'} {lease.unit ? `- Unit ${lease.unit}` : ''}</h4>
-                  <p className="text-sm text-slate-500 font-medium">{lease.address || 'Address on file'}</p>
+                  <h4 className="text-lg font-bold text-slate-800">{lease.property || '-'} {lease.unit ? `- Unit ${lease.unit}` : ''}</h4>
+                  <p className="text-sm text-slate-500 font-medium">{lease.address || '-'}</p>
                 </div>
               </div>
 
@@ -54,7 +54,7 @@ export const TenantLease = () => {
                 <div className="space-y-1">
                   <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Monthly Rent</p>
                   <h4 className="text-2xl font-black text-slate-800 tracking-tight">${rentValue.toLocaleString('en-CA')}</h4>
-                  <p className="text-sm text-slate-500 font-medium">Due on 1st of every month</p>
+                  <p className="text-sm text-slate-500 font-medium">Monthly Lease Rate</p>
                 </div>
               </div>
             </div>
@@ -66,9 +66,9 @@ export const TenantLease = () => {
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Lease Period</p>
-                  <h4 className="text-lg font-bold text-slate-800">Fixed Term</h4>
+                  <h4 className="text-lg font-bold text-slate-800">{lease.leaseType || (lease.endDate ? 'Fixed Term' : 'Month-to-Month')}</h4>
                   <p className="text-sm text-slate-500 font-medium tracking-tight">
-                    {lease.startDate ? formatDisplayDate(lease.startDate) : 'N/A'} – {lease.endDate ? formatDisplayDate(lease.endDate) : 'N/A'}
+                    {lease.startDate ? formatDisplayDate(lease.startDate) : '-'} – {lease.endDate ? formatDisplayDate(lease.endDate) : '-'}
                   </p>
                 </div>
               </div>
@@ -80,7 +80,7 @@ export const TenantLease = () => {
                 <div className="space-y-1">
                   <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Security Deposit</p>
                   <h4 className="text-lg font-bold text-slate-800 tracking-tight">${depositValue.toLocaleString('en-CA')}</h4>
-                  <p className="text-sm text-slate-500 font-medium">Held in Escrow</p>
+                  <p className="text-sm text-slate-500 font-medium">{depositValue > 0 ? 'Security Deposit Recorded' : 'No Security Deposit'}</p>
                 </div>
               </div>
             </div>

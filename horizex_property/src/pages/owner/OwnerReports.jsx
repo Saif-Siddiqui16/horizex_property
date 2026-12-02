@@ -10,7 +10,9 @@ import {
     Printer,
     Eye,
     ChevronDown,
-    ChevronUp
+    ChevronUp,
+    ChevronLeft,
+    ChevronRight
 } from 'lucide-react';
 import { Button } from '../../components/Button';
 import api from '../../api/client';
@@ -54,14 +56,6 @@ const DEFAULT_REPORTS = [
         description: 'Detailed unit-by-unit occupancy census, average lease duration, and turnover pipeline overview.',
         lastGenerated: '—',
         data: []
-    },
-    {
-        id: 'tax_statement',
-        type: 'tax_statement',
-        title: 'Fiscal Tax & Assessment Summary',
-        description: 'Certified financial statements tailored for annual revenue service filing and property tax assessments.',
-        lastGenerated: '—',
-        data: []
     }
 ];
 
@@ -69,6 +63,8 @@ export const OwnerReports = () => {
     const { data: rtkReports, refetch: rtkRefetch } = useGetOwnerReportsQuery();
     const [availableReports, setAvailableReports] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [pageByReport, setPageByReport] = useState({});
+    const ROWS_PER_PAGE = 5;
     const [expandedCards, setExpandedCards] = useState({
         monthly_summary: true,
         annual_overview: true,
@@ -88,9 +84,10 @@ export const OwnerReports = () => {
         try {
             const res = await api.get('/api/owner/reports');
             const payload = res.data;
-            const reports = Array.isArray(payload?.reports) && payload.reports.length > 0
+            const reports = (Array.isArray(payload?.reports) && payload.reports.length > 0
                 ? payload.reports
-                : DEFAULT_REPORTS;
+                : DEFAULT_REPORTS
+            ).filter((r) => r.type !== 'tax_statement' && r.id !== 'tax_statement');
 
             const mapped = reports.map((r, i) => {
                 const reportData = Array.isArray(r.data) ? r.data : [];
@@ -104,6 +101,7 @@ export const OwnerReports = () => {
                 };
             });
             setAvailableReports(mapped);
+            setPageByReport({});
         } catch (e) {
             console.error('Failed to load owner reports:', e);
             const mapped = DEFAULT_REPORTS.map(r => ({
@@ -127,14 +125,14 @@ export const OwnerReports = () => {
         if (!report) return;
         const reportTitle = report.title || 'Portfolio Analytics Statement';
         const rows = singleItem ? [singleItem] : (report.data || []);
-        const propName = rows[0]?.property || 'TestBuilding';
+        const propName = rows[0]?.property || 'Owner Portfolio';
         const generatedDate = new Date().toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
         const totalAmount = rows.reduce((sum, r) => sum + Number(r.amount || r.gross || 0), 0);
 
         const rowsHtml = rows.map((row, idx) => `
             <tr style="border-bottom: 1px solid #e2e8f0; ${idx % 2 === 1 ? 'background-color: #f8fafc;' : ''}">
                 <td style="padding: 10px 14px; font-weight: 800; font-style: italic; color: #0f172a;">${row.property || propName}</td>
-                <td style="padding: 10px 14px; font-weight: 600; color: #475569;">${row.date || '2026-11-18'}</td>
+                <td style="padding: 10px 14px; font-weight: 600; color: #475569;">${row.date || '-'}</td>
                 <td style="padding: 10px 14px;">
                     <div style="font-weight: 800; color: #1e293b; text-transform: uppercase;">${row.type}</div>
                     ${row.category ? `<div style="font-size: 10px; color: #64748b; margin-top: 2px;">${row.category}</div>` : ''}
@@ -144,7 +142,7 @@ export const OwnerReports = () => {
                 </td>
                 <td style="padding: 10px 14px; text-align: center;">
                     <span style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 3px 8px; border-radius: 9999px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">
-                        ${row.status || 'PAID'}
+                        ${row.status || '-'}
                     </span>
                 </td>
             </tr>
@@ -276,8 +274,13 @@ export const OwnerReports = () => {
                 ) : (
                     <div className="grid grid-cols-1 gap-6 md:gap-8">
                         {availableReports.map((report, idx) => {
+                            const reportKey = report.id || report.type || idx;
                             const isExpanded = expandedCards[report.type] ?? true;
                             const rows = report.data || [];
+                            const totalPages = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE));
+                            const currentPage = Math.min(pageByReport[reportKey] || 1, totalPages);
+                            const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
+                            const paginatedRows = rows.slice(startIdx, startIdx + ROWS_PER_PAGE);
 
                             return (
                                 <div key={report.id || idx} className="bg-white rounded-2xl md:rounded-[2.5rem] p-6 md:p-8 border border-slate-100 shadow-sm hover:shadow-xl hover:shadow-zinc-200/50 transition-all duration-500 group flex flex-col gap-6">
@@ -389,7 +392,9 @@ export const OwnerReports = () => {
                                                              {report.title}
                                                         </h5>
                                                         <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-600 text-[9px] font-black uppercase tracking-widest border border-indigo-100 italic">
-                                                            {report.type === 'monthly_summary' ? 'NOVEMBER 2026' : `${rows.length} ${rows.length === 1 ? 'RECORD' : 'RECORDS'}`}
+                                                            {report.type === 'monthly_summary'
+                                                              ? (rows[0]?.period?.toUpperCase() || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase())
+                                                              : `${rows.length} ${rows.length === 1 ? 'RECORD' : 'RECORDS'}`}
                                                         </span>
                                                     </div>
                                                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest hidden sm:inline">
@@ -416,13 +421,13 @@ export const OwnerReports = () => {
                                                                     </td>
                                                                 </tr>
                                                             ) : (
-                                                                rows.map((item, itemIdx) => (
+                                                                paginatedRows.map((item, itemIdx) => (
                                                                     <tr key={item.id || itemIdx} className="hover:bg-slate-50/50 transition-colors">
                                                                         <td className="px-8 py-5 font-black italic text-slate-800 text-sm">
-                                                                            {item.property || 'TestBuilding'}
+                                                                            {item.property || '-'}
                                                                         </td>
                                                                         <td className="px-8 py-5 text-xs font-bold text-slate-500">
-                                                                            {item.date || '2026-11-18'}
+                                                                            {item.date || '-'}
                                                                         </td>
                                                                         <td className="px-8 py-5">
                                                                             <p className="text-xs font-black uppercase tracking-tight text-slate-700">{item.type}</p>
@@ -435,7 +440,7 @@ export const OwnerReports = () => {
                                                                         </td>
                                                                         <td className="px-8 py-5 text-center">
                                                                             <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 text-[9px] font-black tracking-widest uppercase">
-                                                                                {item.status || 'PAID'}
+                                                                                {item.status || '-'}
                                                                             </span>
                                                                         </td>
                                                                         <td className="px-8 py-5 text-center">
@@ -454,6 +459,34 @@ export const OwnerReports = () => {
                                                         </tbody>
                                                     </table>
                                                 </div>
+                                                {rows.length > 0 && (
+                                                    <div className="px-6 md:px-8 py-4 border-t border-slate-100 bg-slate-50/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+                                                        <span className="text-[11px] font-bold text-slate-500">
+                                                            Showing {startIdx + 1}–{Math.min(startIdx + ROWS_PER_PAGE, rows.length)} of {rows.length} records
+                                                        </span>
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setPageByReport((prev) => ({ ...prev, [reportKey]: Math.max(1, currentPage - 1) }))}
+                                                                disabled={currentPage <= 1}
+                                                                className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+                                                            >
+                                                                <ChevronLeft size={14} /> Prev
+                                                            </button>
+                                                            <span className="text-[11px] font-black text-slate-600 px-2">
+                                                                Page {currentPage} / {totalPages}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setPageByReport((prev) => ({ ...prev, [reportKey]: Math.min(totalPages, currentPage + 1) }))}
+                                                                disabled={currentPage >= totalPages}
+                                                                className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+                                                            >
+                                                                Next <ChevronRight size={14} />
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     )}

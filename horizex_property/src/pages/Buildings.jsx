@@ -152,11 +152,9 @@ export const Buildings = () => {
     const form = e.target;
     const selectedComp = availableCompanies.find(c => String(c.id) === String(form.companyId?.value || formCompanyId)) || availableCompanies[0];
 
-    const selectedOwnerObjs = owners.filter(o => selectedOwnerIds.includes(o.id));
-    const ownerNamesFromSelection = selectedOwnerObjs.map(o => o.name).join(', ');
-    const manualOwnerName = form.ownerName?.value?.trim() || '';
-    const finalOwnerNames = manualOwnerName || ownerNamesFromSelection || (owners[0]?.name || 'Demo Owner');
-    const validOwnerId = selectedOwnerIds.find(id => typeof id === 'string' && id.length > 10) || (selectedOwnerObjs[0]?.id) || null;
+    const selectedOwner = owners.find(o => o.id === selectedOwnerIds[0]) || null;
+    const finalOwnerNames = selectedOwner?.name || '';
+    const validOwnerId = selectedOwner?.id || null;
 
     const civic = form.civicNumber?.value?.trim() || '';
     const street = form.street?.value?.trim() || '';
@@ -220,7 +218,7 @@ export const Buildings = () => {
   // Edit building
   const editBuilding = (building) => {
     setCurrentBuilding(building);
-    const initialOwners = building.ownerId ? [building.ownerId] : (building.ownerIds || []);
+    const initialOwners = building.ownerId ? [building.ownerId] : (building.ownerIds?.[0] ? [building.ownerIds[0]] : []);
     setSelectedOwnerIds(initialOwners);
     const compId = building.companyId ? String(building.companyId) : '';
     setEditCompanyId(compId);
@@ -236,11 +234,9 @@ export const Buildings = () => {
     const compId = form.companyId?.value || editCompanyId;
     const selectedComp = availableCompanies.find(c => String(c.id) === String(compId));
 
-    const selectedOwnerObjs = owners.filter(o => selectedOwnerIds.includes(o.id));
-    const ownerNamesFromSelection = selectedOwnerObjs.map(o => o.name).join(', ');
-    const manualOwnerName = form.ownerName?.value?.trim() || '';
-    const finalOwnerNames = manualOwnerName || ownerNamesFromSelection || currentBuilding.ownerNames || (owners[0]?.name || 'Demo Owner');
-    const validOwnerId = selectedOwnerIds.find(id => typeof id === 'string' && id.length > 10) || currentBuilding.ownerId || (selectedOwnerObjs[0]?.id) || null;
+    const selectedOwner = owners.find(o => o.id === selectedOwnerIds[0]) || null;
+    const finalOwnerNames = selectedOwner?.name || '';
+    const validOwnerId = selectedOwner?.id || null;
 
     const nameVal = (form.name?.value || currentBuilding.name || '').trim();
     const statusVal = form.status?.value || currentBuilding.status || 'Active';
@@ -686,34 +682,17 @@ export const Buildings = () => {
                 </div>
 
                 <div>
-                  <label className="block mb-2 font-medium text-slate-600">Property Owner(s)</label>
-                  <div className="flex flex-wrap gap-2 p-3 border-2 border-slate-200 rounded-xl bg-slate-50/30 max-h-[120px] overflow-y-auto mb-2">
+                  <label className="block mb-2 font-medium text-slate-600">Property Owner</label>
+                  <select
+                    value={selectedOwnerIds[0] || ''}
+                    onChange={(e) => setSelectedOwnerIds(e.target.value ? [e.target.value] : [])}
+                    className="w-full p-3 border-2 border-slate-200 rounded-xl text-base transition-all outline-none focus:border-[#667eea] focus:ring-4 focus:ring-[#667eea]/10 bg-white"
+                  >
+                    <option value="">-- Select Owner (Optional) --</option>
                     {owners.map(owner => (
-                      <label key={owner.id} className="flex items-center gap-2 px-3 py-1.5 bg-white rounded-lg cursor-pointer hover:bg-slate-100 transition-all border border-slate-200 shadow-sm">
-                        <input
-                          type="checkbox"
-                          checked={selectedOwnerIds.includes(owner.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedOwnerIds([...selectedOwnerIds, owner.id]);
-                            } else {
-                              setSelectedOwnerIds(selectedOwnerIds.filter(id => id !== owner.id));
-                            }
-                          }}
-                          className="w-4 h-4 rounded text-[#667eea] focus:ring-[#667eea]"
-                        />
-                        <span className="text-sm font-medium text-slate-700">{owner.name}</span>
-                      </label>
+                      <option key={owner.id} value={owner.id}>{owner.name}</option>
                     ))}
-                    {owners.length === 0 && <span className="text-slate-400 text-xs italic p-1">No owners found</span>}
-                  </div>
-                  <input
-                    type="text"
-                    id="ownerName"
-                    name="ownerName"
-                    placeholder="Or type owner name directly (e.g., David Miller, Grand Holdings)"
-                    className="w-full p-3 border-2 border-slate-200 rounded-xl text-sm transition-all outline-none focus:border-[#667eea] focus:ring-4 focus:ring-[#667eea]/10 bg-white placeholder:text-slate-400"
-                  />
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -1017,35 +996,17 @@ export const Buildings = () => {
                 </div>
 
                 <div>
-                  <label className="block mb-2 font-medium text-slate-600">Assign Owner(s)</label>
-                  <div className="flex flex-wrap gap-2 p-3 border-2 border-slate-200 rounded-xl bg-slate-50/30 max-h-[120px] overflow-y-auto">
+                  <label className="block mb-2 font-medium text-slate-600">Assign Owner</label>
+                  <select
+                    value={selectedOwnerIds[0] || ''}
+                    onChange={(e) => setSelectedOwnerIds(e.target.value ? [e.target.value] : [])}
+                    className="w-full p-3 border-2 border-slate-200 rounded-xl text-base transition-all outline-none focus:border-[#667eea] focus:ring-4 focus:ring-[#667eea]/10 bg-white"
+                  >
+                    <option value="">-- Select Owner (Optional) --</option>
                     {owners.map(owner => (
-                      <label key={owner.id} className="flex items-center gap-2 px-3 py-1.5 bg-white rounded-lg cursor-pointer hover:bg-slate-100 transition-all border border-slate-200 shadow-sm">
-                        <input
-                          type="checkbox"
-                          checked={selectedOwnerIds.includes(owner.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedOwnerIds([...selectedOwnerIds, owner.id]);
-                            } else {
-                              setSelectedOwnerIds(selectedOwnerIds.filter(id => id !== owner.id));
-                            }
-                          }}
-                          className="w-4 h-4 rounded text-[#667eea] focus:ring-[#667eea]"
-                        />
-                        <span className="text-sm font-medium text-slate-700">{owner.name}</span>
-                      </label>
+                      <option key={owner.id} value={owner.id}>{owner.name}</option>
                     ))}
-                    {owners.length === 0 && <span className="text-slate-400 text-xs italic p-1">No owners found</span>}
-                  </div>
-                  <input
-                    type="text"
-                    id="edit-ownerName"
-                    name="ownerName"
-                    defaultValue={currentBuilding.ownerNames || ''}
-                    placeholder="Or type owner name directly (e.g. David Miller, Grand Holdings)"
-                    className="w-full mt-2 p-3 border-2 border-slate-200 rounded-xl text-sm transition-all outline-none focus:border-[#667eea] focus:ring-4 focus:ring-[#667eea]/10 bg-white placeholder:text-slate-400"
-                  />
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

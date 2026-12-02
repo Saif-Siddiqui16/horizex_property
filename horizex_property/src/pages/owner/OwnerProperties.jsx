@@ -44,7 +44,7 @@ const [viewingProperty, setViewingProperty] = useState(null);
                     revenue: p.revenue || 0,
                     // New Dynamic Fields
                     projectedAnnual: p.projectedAnnual || 0,
-                    nextPaymentDate: p.nextPaymentDate || 'N/A',
+                    nextPaymentDate: p.nextPaymentDate || null,
                     residentialCount: p.residentialCount || 0,
                     commercialCount: p.commercialCount || 0,
                     activeTenants: p.activeTenants || p.residentCount || 0, // Dynamic
@@ -187,7 +187,15 @@ const [viewingProperty, setViewingProperty] = useState(null);
                                     </div>
                                     <div>
                                         <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest mb-1 font-sans not-italic">Next Payment</p>
-                                        <p className="text-xl font-black text-slate-800 italic">{viewingProperty.nextPaymentDate} <span className="text-xs text-slate-400 not-italic font-bold">Due</span></p>
+                                        <p className="text-xl font-black text-slate-800 italic">
+                                            {viewingProperty.nextPaymentDate ? (
+                                                <>
+                                                    {viewingProperty.nextPaymentDate} <span className="text-xs text-slate-400 not-italic font-bold">Due</span>
+                                                </>
+                                            ) : (
+                                                <span className="text-slate-400 not-italic">No Due</span>
+                                            )}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
