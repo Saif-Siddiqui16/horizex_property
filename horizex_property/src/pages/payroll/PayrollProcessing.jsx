@@ -30,7 +30,7 @@ export const PayrollProcessing = () => {
   );
 
   const { data: apiRuns, refetch } = useGetPayrollRunsQuery(
-    selectedCompanyId ? { companyId: selectedCompanyId } : {},
+    selectedCompanyId && selectedCompanyId !== 'all' ? { companyId: selectedCompanyId } : {},
     { refetchOnMountOrArgChange: true }
   );
 
@@ -57,7 +57,7 @@ export const PayrollProcessing = () => {
     let combined = Array.isArray(apiRuns) ? [...apiRuns] : [];
     
     // Filter runs by selected company
-    if (compId) {
+    if (compId && compId !== 'all') {
       combined = combined.filter(item => String(item.companyId) === String(compId));
     }
 
@@ -98,82 +98,51 @@ export const PayrollProcessing = () => {
 
   const handleRunSubmit = async (e) => {
     e.preventDefault();
-    const compId = localStorage.getItem('global_selected_company_id') || '1';
+    const compId = selectedCompanyId && selectedCompanyId !== 'all' ? selectedCompanyId : undefined;
 
     try {
-      const generated = payrollService.generatePayroll(
-        compId,
-        runForm.payrollMonth,
-        runForm.periodStart,
-        runForm.periodEnd
-      );
-
-      try {
-        await generatePayrollApi({
-          companyId: compId,
-          payrollMonth: runForm.payrollMonth,
-          periodStart: runForm.periodStart,
-          periodEnd: runForm.periodEnd,
-          records: generated,
-        }).unwrap();
-      } catch (apiErr) {
-        console.warn('Backend sync note:', apiErr);
-      }
+      await generatePayrollApi({
+        ...(compId ? { companyId: compId } : {}),
+        payrollMonth: runForm.payrollMonth,
+        periodStart: runForm.periodStart,
+        periodEnd: runForm.periodEnd,
+      }).unwrap();
 
       setRunModal(false);
-      refetch?.();
-      loadData();
+      await refetch?.();
       alert('Payroll run generated successfully.');
     } catch (err) {
-      alert(err.message);
+      alert(err?.data?.message || err?.message || 'Could not generate payroll');
     }
   };
 
   const handleApprove = async (payrollNo, currentLevel) => {
     try {
-      payrollService.approvePayroll(payrollNo, currentLevel);
-      try {
-        await approvePayrollApi({ id: payrollNo, level: currentLevel }).unwrap();
-      } catch (apiErr) {
-        console.warn('Backend sync note:', apiErr);
-      }
-      refetch?.();
-      loadData();
+      await approvePayrollApi({ id: payrollNo, level: currentLevel }).unwrap();
+      await refetch?.();
       alert('Payroll run approved.');
     } catch (err) {
-      alert(err.message);
+      alert(err?.data?.message || err?.message || 'Approval failed');
     }
   };
 
   const handleReject = async (payrollNo, reason) => {
     try {
-      payrollService.rejectPayroll(payrollNo, reason);
-      try {
-        await rejectPayrollApi({ id: payrollNo, reason }).unwrap();
-      } catch (apiErr) {
-        console.warn('Backend sync note:', apiErr);
-      }
-      refetch?.();
-      loadData();
+      await rejectPayrollApi({ id: payrollNo, reason }).unwrap();
+      await refetch?.();
       alert('Payroll run rejected.');
     } catch (err) {
-      alert(err.message);
+      alert(err?.data?.message || err?.message || 'Rejection failed');
     }
   };
 
   const handlePay = async (payrollNo) => {
     try {
-      payrollService.markPaidPayroll(payrollNo);
-      try {
-        await markPaidPayrollApi(payrollNo).unwrap();
-      } catch (apiErr) {
-        console.warn('Backend sync note:', apiErr);
-      }
-      refetch?.();
-      loadData();
-      alert('Payroll run marked as paid. Bank/API payloads dispatched.');
+      await markPaidPayrollApi(payrollNo).unwrap();
+      await refetch?.();
+      alert('Payroll run marked as paid.');
     } catch (err) {
-      alert(err.message);
+      alert(err?.data?.message || err?.message || 'Payment failed');
     }
   };
 
@@ -205,16 +174,6 @@ export const PayrollProcessing = () => {
             >
               Payroll Runs
             </button>
-            {canManage && (
-              <button 
-                onClick={() => { setSelectedRecord(null); setActiveTab('settings'); }}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border-none cursor-pointer ${
-                  activeTab === 'settings' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'
-                }`}
-              >
-                Workflow Config
-              </button>
-            )}
           </div>
 
           {!selectedRecord && activeTab === 'runs' && (

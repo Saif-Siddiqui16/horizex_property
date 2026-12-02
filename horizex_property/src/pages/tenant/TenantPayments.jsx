@@ -13,6 +13,8 @@ export const TenantPayments = () => {
     const [showSuccess, setShowSuccess] = useState(false);
     const [paymentResult, setPaymentResult] = useState(null);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
+    const [payAmount, setPayAmount] = useState('');
+    const [amountError, setAmountError] = useState('');
 
     const hasLease = Boolean(lease && lease.hasLease !== false && lease.id && lease.id !== 'DEMO-LEASE');
 
@@ -23,19 +25,42 @@ export const TenantPayments = () => {
     );
 
     React.useEffect(() => {
-        if (!selectedInvoice && unpaidInvoices.length > 0) {
-            setSelectedInvoice(unpaidInvoices[0]);
+        if (unpaidInvoices.length === 0) {
+            setSelectedInvoice(null);
+            setPayAmount('');
+            return;
+        }
+        const matched = selectedInvoice
+            ? unpaidInvoices.find(inv => inv.dbId === selectedInvoice.dbId)
+            : null;
+        const target = matched || unpaidInvoices[0];
+        if (!selectedInvoice || !matched) {
+            setSelectedInvoice(target);
+            const bal = Number(target.balanceDue ?? target.amount ?? 0);
+            setPayAmount(bal > 0 ? String(bal) : '');
+            setAmountError('');
         }
     }, [unpaidInvoices, selectedInvoice]);
+
+    const maxPayable = Number(selectedInvoice?.balanceDue ?? selectedInvoice?.amount ?? 0);
+    const parsedPayAmount = parseFloat(payAmount);
+    const isValidPayAmount = !Number.isNaN(parsedPayAmount) && parsedPayAmount > 0 && parsedPayAmount <= maxPayable;
+    const remainingAfterPay = isValidPayAmount ? Math.max(0, maxPayable - parsedPayAmount) : maxPayable;
 
     const handlePayment = async (e) => {
         e.preventDefault();
         if (!selectedInvoice) return;
 
+        if (!isValidPayAmount) {
+            setAmountError(`Please enter an amount between $0.01 and $${maxPayable.toFixed(2)}.`);
+            return;
+        }
+        setAmountError('');
+
         try {
             const res = await payInvoice({
                 invoiceId: selectedInvoice.dbId,
-                amount: selectedInvoice.balanceDue || selectedInvoice.amount,
+                amount: parsedPayAmount,
                 paymentMethod: selectedMethod
             }).unwrap();
 
@@ -43,7 +68,7 @@ export const TenantPayments = () => {
             setShowSuccess(true);
         } catch (error) {
             console.error(error);
-            alert('Payment failed. Please try again.');
+            alert(error?.data?.message || 'Payment failed. Please try again.');
         }
     };
 
@@ -185,7 +210,7 @@ export const TenantPayments = () => {
                                 <Button
                                     className="w-full h-14 rounded-2xl font-black text-lg shadow-xl shadow-indigo-100 flex items-center justify-center gap-2"
                                     onClick={handlePayment}
-                                    disabled={isProcessing || !selectedInvoice}
+                                    disabled={isProcessing || !selectedInvoice || !isValidPayAmount}
                                 >
                                     {isProcessing ? (
                                         <>
@@ -194,7 +219,7 @@ export const TenantPayments = () => {
                                         </>
                                     ) : (
                                         <>
-                                            Pay ${Number(selectedInvoice?.balanceDue || selectedInvoice?.amount || 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })}
+                                            Pay ${Number(isValidPayAmount ? parsedPayAmount : maxPayable).toLocaleString('en-CA', { minimumFractionDigits: 2 })}
                                             <ArrowRight size={20} />
                                         </>
                                     )}
@@ -214,9 +239,42 @@ export const TenantPayments = () => {
 
                             <div className="space-y-4">
                                 <div className="flex justify-between items-center text-slate-400 font-medium text-sm">
-                                    <span>{selectedInvoice?.status === 'Partial' ? 'Remaining Balance' : 'Rent'} ({selectedInvoice?.month || '---'})</span>
-                                    <span className="text-white font-bold tracking-tight">${Number(selectedInvoice?.balanceDue || selectedInvoice?.amount || 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })}</span>
+                                    <span>{selectedInvoice?.status === 'Partial' ? 'Remaining Balance' : 'Invoice Balance'} ({selectedInvoice?.month || '---'})</span>
+                                    <span className="text-white font-bold tracking-tight">${maxPayable.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</span>
                                 </div>
+
+                                <div className="space-y-2 pt-2">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-black uppercase tracking-widest text-slate-400">Amount to Pay ($)</label>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setPayAmount(String(maxPayable)); setAmountError(''); }}
+                                            className="text-[11px] font-bold text-indigo-400 hover:text-indigo-300"
+                                        >
+                                            Pay Full (${maxPayable.toLocaleString('en-CA', { minimumFractionDigits: 2 })})
+                                        </button>
+                                    </div>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0.01"
+                                        max={maxPayable}
+                                        value={payAmount}
+                                        onChange={(e) => {
+                                            setPayAmount(e.target.value);
+                                            setAmountError('');
+                                        }}
+                                        placeholder="Enter partial or full amount"
+                                        className="w-full px-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-white font-black font-mono text-lg outline-none focus:border-indigo-400 transition-all"
+                                    />
+                                    {amountError && <p className="text-xs text-rose-400 font-semibold">{amountError}</p>}
+                                    {isValidPayAmount && remainingAfterPay > 0 && (
+                                        <p className="text-xs text-amber-300 font-semibold">
+                                            Partial Payment • Remaining after payment: ${remainingAfterPay.toLocaleString('en-CA', { minimumFractionDigits: 2 })}
+                                        </p>
+                                    )}
+                                </div>
+
                                 <div className="flex justify-between items-center text-slate-400 font-medium text-sm">
                                     <span>Processing Fee</span>
                                     <span className="text-emerald-400 font-bold tracking-tight">$0.00</span>
@@ -224,9 +282,9 @@ export const TenantPayments = () => {
                             </div>
 
                             <div className="pt-8 border-t border-slate-800 space-y-1">
-                                <p className="text-xs text-slate-500 font-black uppercase tracking-widest">{selectedInvoice?.status === 'Partial' ? 'Balance to Pay' : 'Total to Pay'}</p>
+                                <p className="text-xs text-slate-500 font-black uppercase tracking-widest">Total to Pay Now</p>
                                 <div className="flex justify-between items-end">
-                                    <span className="text-4xl font-black tracking-tighter">${Number(selectedInvoice?.balanceDue || selectedInvoice?.amount || 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })}</span>
+                                    <span className="text-4xl font-black tracking-tighter">${Number(isValidPayAmount ? parsedPayAmount : 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })}</span>
                                     <span className="text-xs font-bold text-slate-500 mb-2">CAD</span>
                                 </div>
                             </div>
@@ -269,7 +327,7 @@ export const TenantPayments = () => {
                                 <span className="text-emerald-600 font-bold">${Number(paymentResult?.amount || selectedInvoice?.balanceDue || selectedInvoice?.amount || 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })}</span>
                             </div>
                         </div>
-                        <Button variant="primary" className="w-full rounded-2xl h-12 h-auto font-bold mt-2" onClick={() => setShowSuccess(false)}>
+                        <Button variant="primary" className="w-full rounded-2xl h-12 h-auto font-bold mt-2" onClick={() => { setShowSuccess(false); setSelectedInvoice(null); }}>
                             Great, thanks!
                         </Button>
                     </div>

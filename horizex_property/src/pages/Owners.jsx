@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
 import { Button } from '../components/Button';
-import { Plus, Search, User, Eye, Trash2, Pencil, Mail, Smartphone, Send, CheckCircle } from 'lucide-react';
+import { Plus, Search, User, Eye, EyeOff, Trash2, Pencil, Mail, Smartphone, Send, CheckCircle } from 'lucide-react';
 import api from '../api/client';
 import { hasPermission } from '../utils/permissions';
 import { AccessControl } from '../components/AccessControl';
@@ -23,6 +23,7 @@ export const Owners = () => {
     const [isSendingInvite, setIsSendingInvite] = useState(false);
     const [viewingOwner, setViewingOwner] = useState(null);
     const [editingOwner, setEditingOwner] = useState(null);
+    const [showOwnerPassword, setShowOwnerPassword] = useState(false);
 
     // Fetch owners from backend
     useEffect(() => {
@@ -51,6 +52,16 @@ export const Owners = () => {
     const handleSaveOwner = async (e) => {
         e.preventDefault();
         const form = e.target;
+        const rawPassword = form.password?.value || '';
+
+        if (!editingOwner && rawPassword.trim().length < 6) {
+            alert('Password is required and must be at least 6 characters.');
+            return;
+        }
+        if (editingOwner && rawPassword && rawPassword.trim().length < 6) {
+            alert('Password must be at least 6 characters.');
+            return;
+        }
 
         const payload = {
             firstName: form.firstName.value,
@@ -58,6 +69,7 @@ export const Owners = () => {
             name: `${form.firstName.value} ${form.lastName.value}`.trim(),
             email: form.email.value,
             phone: form.phone.value ? (form.phone.value.startsWith('+') ? form.phone.value : `+1 ${form.phone.value}`) : '',
+            ...(rawPassword ? { password: rawPassword } : {}),
         };
 
         try {
@@ -380,6 +392,30 @@ export const Owners = () => {
                                                     placeholder="(555) 000-0000"
                                                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all font-medium"
                                                 />
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-col gap-2">
+                                            <label className="text-sm font-medium text-slate-600">
+                                                Password {editingOwner ? '(Optional)' : ''}
+                                            </label>
+                                            <div className="relative">
+                                                <input
+                                                    name="password"
+                                                    type={showOwnerPassword ? 'text' : 'password'}
+                                                    placeholder={editingOwner ? 'Leave blank to keep current password' : 'Min. 6 characters'}
+                                                    required={!editingOwner}
+                                                    minLength={6}
+                                                    className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all font-medium"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowOwnerPassword(prev => !prev)}
+                                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                                    aria-label={showOwnerPassword ? 'Hide password' : 'Show password'}
+                                                >
+                                                    {showOwnerPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                                </button>
                                             </div>
                                         </div>
                                     </div>

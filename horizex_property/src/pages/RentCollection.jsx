@@ -312,13 +312,26 @@ export const RentCollection = ({ defaultTab = 'collection' }) => {
     setGenBaseRent('');
   };
 
+  const getLeaseRentForDate = (leaseObj, dueDateStr) => {
+    if (!leaseObj) return '';
+    let rent = Number(leaseObj.rentAmount || leaseObj.monthlyRent || 0);
+    if (leaseObj.upcomingRenewal?.effectiveDate && dueDateStr) {
+      const dueMs = new Date(dueDateStr).getTime();
+      const effMs = new Date(leaseObj.upcomingRenewal.effectiveDate).getTime();
+      if (!Number.isNaN(dueMs) && !Number.isNaN(effMs) && dueMs >= effMs) {
+        rent = Number(leaseObj.upcomingRenewal.proposedRent || rent);
+      }
+    }
+    return rent > 0 ? rent.toString() : '';
+  };
+
   const handleGenTenantChange = (lId) => {
     setGenLeaseId(lId);
     const selectedLease = leases.find(l => String(l.id) === String(lId));
     if (selectedLease) {
       setGenTenantId(selectedLease.tenantId || selectedLease.tenantObj?.id || '');
       setGenUnitNumber(selectedLease.unitNumber || selectedLease.unit || '-');
-      setGenBaseRent((selectedLease.rentAmount || selectedLease.monthlyRent || '').toString());
+      setGenBaseRent(getLeaseRentForDate(selectedLease, genDueDate));
       if (selectedLease.unitObj?.property?.id) {
         setGenBuildingId(selectedLease.unitObj.property.id);
       }
@@ -995,7 +1008,17 @@ export const RentCollection = ({ defaultTab = 'collection' }) => {
                   type="date"
                   required
                   value={genDueDate}
-                  onChange={(e) => setGenDueDate(e.target.value)}
+                  onChange={(e) => {
+                    const nextDue = e.target.value;
+                    setGenDueDate(nextDue);
+                    if (genLeaseId) {
+                      const selectedLease = leases.find(l => String(l.id) === String(genLeaseId));
+                      if (selectedLease) {
+                        const dynamicRent = getLeaseRentForDate(selectedLease, nextDue);
+                        if (dynamicRent) setGenBaseRent(dynamicRent);
+                      }
+                    }
+                  }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500 transition-all text-slate-800"
                 />
               </div>

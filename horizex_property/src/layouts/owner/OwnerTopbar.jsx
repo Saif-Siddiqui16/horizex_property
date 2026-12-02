@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, Globe, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import api from '../../api/client';
+import { loggedOut } from '../../store';
 
 export const OwnerTopbar = ({ onMenuClick }) => {
     const navigate = useNavigate();
+    const dispatch = useDispatch();
     const [title, setTitle] = useState('Owner Dashboard');
     const [ownerName, setOwnerName] = useState('Owner User');
     const [ownerInitials, setOwnerInitials] = useState('OU');
@@ -29,6 +32,7 @@ export const OwnerTopbar = ({ onMenuClick }) => {
     };
 
     const handleLogout = () => {
+        dispatch(loggedOut());
         localStorage.removeItem('isOwnerLoggedIn');
         localStorage.removeItem('ownerId');
         navigate('/owner/login');

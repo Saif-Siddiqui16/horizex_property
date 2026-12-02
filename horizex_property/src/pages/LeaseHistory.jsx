@@ -171,8 +171,6 @@ export const LeaseHistory = () => {
                 monthlyRent: editLease.monthlyRent,
                 startDate: editLease.startDate,
                 endDate: editLease.endDate,
-                firstName: editLease.tenantFirstName,
-                lastName: editLease.tenantLastName
             };
 
             await updateLease(payload).unwrap();
@@ -334,8 +332,10 @@ export const LeaseHistory = () => {
                                                                 setRenewingLease(lease);
                                                                 const nextYear = new Date();
                                                                 nextYear.setFullYear(nextYear.getFullYear() + 1);
+                                                                const currentRent = Number(lease.monthlyRent || lease.rentAmount || 0);
                                                                 setRenewalForm({
-                                                                    proposedRent: lease.monthlyRent || lease.rentAmount || '',
+                                                                    increasePercent: '0',
+                                                                    proposedRent: currentRent ? String(currentRent) : '',
                                                                     proposedEndDate: nextYear.toISOString().split('T')[0]
                                                                 });
                                                             }}
@@ -363,7 +363,15 @@ export const LeaseHistory = () => {
                                                     {hasPermission('Leases', 'edit') && (
                                                         <button
                                                             className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all duration-200"
-                                                            onClick={() => setEditLease({ ...lease, tenantFirstName: lease.tenant?.firstName || '', tenantLastName: lease.tenant?.lastName || '' })}
+                                                            onClick={() => {
+                                                                const fullTenantName = typeof lease.tenant === 'object'
+                                                                    ? `${lease.tenant?.firstName || ''} ${lease.tenant?.lastName || ''}`.trim()
+                                                                    : String(lease.tenant || lease.tenantName || '').trim();
+                                                                const parts = fullTenantName.split(/\s+/).filter(Boolean);
+                                                                const tenantFirstName = (typeof lease.tenant === 'object' ? lease.tenant?.firstName : '') || parts[0] || '';
+                                                                const tenantLastName = (typeof lease.tenant === 'object' ? lease.tenant?.lastName : '') || parts.slice(1).join(' ') || '';
+                                                                setEditLease({ ...lease, tenantFirstName, tenantLastName });
+                                                            }}
                                                             title="Edit Lease"
                                                         >
                                                             <Pencil size={16} />
@@ -523,17 +531,73 @@ export const LeaseHistory = () => {
                                     alert(err?.data?.message || 'Failed to initiate renewal');
                                 }
                             }} className="space-y-4">
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">Proposed Monthly Rent ($)</label>
-                                    <input
-                                        type="number"
-                                        required
-                                        value={renewalForm.proposedRent}
-                                        onChange={(e) => setRenewalForm(prev => ({ ...prev, proposedRent: e.target.value }))}
-                                        className="px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 font-medium"
-                                        placeholder="e.g. 4500"
-                                    />
-                                </div>
+                                {(() => {
+                                    const currentRent = Number(renewingLease.monthlyRent || renewingLease.rentAmount || 0);
+                                    const proposedRentNum = parseFloat(renewalForm.proposedRent) || 0;
+                                    const increaseDollar = Math.round((proposedRentNum - currentRent) * 100) / 100;
+                                    return (
+                                        <>
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div className="flex flex-col gap-1.5">
+                                                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Current Rent ($)</label>
+                                                    <input
+                                                        type="text"
+                                                        value={`$${currentRent.toLocaleString('en-CA')}`}
+                                                        disabled
+                                                        readOnly
+                                                        className="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 font-semibold cursor-not-allowed"
+                                                    />
+                                                </div>
+                                                <div className="flex flex-col gap-1.5">
+                                                    <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">Rent Increase (%)</label>
+                                                    <input
+                                                        type="number"
+                                                        step="0.1"
+                                                        min="0"
+                                                        value={renewalForm.increasePercent ?? ''}
+                                                        onChange={(e) => {
+                                                            const pct = e.target.value;
+                                                            const pctNum = parseFloat(pct);
+                                                            const nextRent = !Number.isNaN(pctNum) && currentRent > 0
+                                                                ? (currentRent * (1 + pctNum / 100)).toFixed(2)
+                                                                : renewalForm.proposedRent;
+                                                            setRenewalForm(prev => ({ ...prev, increasePercent: pct, proposedRent: String(nextRent) }));
+                                                        }}
+                                                        className="px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 font-medium"
+                                                        placeholder="e.g. 5"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-col gap-2">
+                                                <div className="flex items-center justify-between">
+                                                    <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">Proposed Monthly Rent ($)</label>
+                                                    {currentRent > 0 && (
+                                                        <span className={`text-[11px] font-bold ${increaseDollar >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                            {increaseDollar >= 0 ? `+$${increaseDollar}` : `-$${Math.abs(increaseDollar)}`}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    required
+                                                    value={renewalForm.proposedRent}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        const valNum = parseFloat(val);
+                                                        const pct = currentRent > 0 && !Number.isNaN(valNum)
+                                                            ? (((valNum - currentRent) / currentRent) * 100).toFixed(1)
+                                                            : '0';
+                                                        setRenewalForm(prev => ({ ...prev, proposedRent: val, increasePercent: String(pct) }));
+                                                    }}
+                                                    className="px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 font-medium"
+                                                    placeholder="e.g. 4500"
+                                                />
+                                            </div>
+                                        </>
+                                    );
+                                })()}
 
                                 <div className="flex flex-col gap-2">
                                     <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">Proposed New End Date</label>
@@ -573,30 +637,33 @@ export const LeaseHistory = () => {
                             <div className="space-y-4 mb-8">
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-sm font-medium text-slate-700">First Name</label>
+                                        <label className="text-sm font-medium text-slate-500">First Name</label>
                                         <div className="relative">
                                             <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                             <input
-                                                className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm"
+                                                className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed outline-none text-sm"
                                                 value={editLease.tenantFirstName || ''}
-                                                onChange={(e) => setEditLease({ ...editLease, tenantFirstName: e.target.value })}
-                                                required
+                                                disabled
+                                                readOnly
                                             />
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-sm font-medium text-slate-700">Last Name</label>
+                                        <label className="text-sm font-medium text-slate-500">Last Name</label>
                                         <div className="relative">
                                             <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                             <input
-                                                className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm"
+                                                className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed outline-none text-sm"
                                                 value={editLease.tenantLastName || ''}
-                                                onChange={(e) => setEditLease({ ...editLease, tenantLastName: e.target.value })}
-                                                required
+                                                disabled
+                                                readOnly
                                             />
                                         </div>
                                     </div>
                                 </div>
+                                <p className="text-[11px] text-slate-400 -mt-2">
+                                    Tenant name is managed from the Tenants directory and cannot be changed here.
+                                </p>
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">

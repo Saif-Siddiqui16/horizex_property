@@ -262,15 +262,6 @@ export const LeaseRenewals = () => {
                               </td>
                               <td className="px-5 py-4 text-right pr-6">
                                 <div className="flex gap-2 justify-end">
-                                  {!ren.noticeSent && (
-                                    <button
-                                      onClick={() => handleSendNotice(ren.id)}
-                                      className="p-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-xl transition-all"
-                                      title="Send Notice Email"
-                                    >
-                                      <Send size={14} />
-                                    </button>
-                                  )}
                                   <button
                                     onClick={() => navigate(`/leases/renewals/${ren.id}`)}
                                     className="p-2 bg-slate-50 text-slate-600 hover:bg-slate-100 rounded-xl transition-all"

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { ArrowLeft, Clock, FileText, Send, Calendar, CheckCircle2, AlertCircle, Plus, Trash2, Download } from 'lucide-react';
+import { ArrowLeft, Clock, FileText, Send, Calendar, CheckCircle2, XCircle, AlertCircle, Plus, Trash2, Download } from 'lucide-react';
 import api from '../api/client';
 import { RENEWAL_STATUSES } from '../constants/renewals';
 export const RenewalDetail = () => {
@@ -18,12 +18,15 @@ const { id } = useParams();
   const [docType, setDocType] = useState('Agreement');
   const [status, setStatus] = useState('');
 
+  const [submittingDecision, setSubmittingDecision] = useState(false);
+
   const fetchRenewalDetails = async () => {
     try {
       setLoading(true);
       const res = await api.get(`/admin/leases/renewals/${id}`);
-      setRenewal(res.data?.data || res.data || null);
-      setStatus(res.data?.status || '');
+      const data = res.data?.data || res.data || null;
+      setRenewal(data);
+      setStatus(data?.status || '');
     } catch (e) {
       console.error(e);
     } finally {
@@ -80,13 +83,24 @@ const { id } = useParams();
     }
   };
 
-  const handleSendNoticeDirect = async () => {
+  const handleDecision = async (decision) => {
+    const label = decision === 'ACCEPTED' ? 'accept' : 'reject';
+    if (!window.confirm(`Are you sure you want to ${label} this lease renewal offer?`)) return;
     try {
-      await api.post(`/admin/leases/${id}/renew`, { status: 'NOTICE_SENT' });
-      alert('Lease renewal notice dispatched.');
-      fetchRenewalDetails();
+      setSubmittingDecision(true);
+      await api.put(`/admin/leases/renewals/${id}`, { status: decision });
+      setStatus(decision);
+      await fetchRenewalDetails();
+      alert(
+        decision === 'ACCEPTED'
+          ? 'Lease renewal accepted! Lease terms and Tenant Portal have been updated.'
+          : 'Lease renewal rejected.'
+      );
     } catch (e) {
       console.error(e);
+      alert(e.response?.data?.message || `Failed to ${label} renewal`);
+    } finally {
+      setSubmittingDecision(false);
     }
   };
 
@@ -111,7 +125,11 @@ const { id } = useParams();
     );
   }
 
-  const currentStatusConfig = RENEWAL_STATUSES[renewal.status.toUpperCase().replace(' ', '_')] || RENEWAL_STATUSES.DRAFT;
+  const normalizedStatus = String(renewal.status || status || '').toUpperCase().replace(/\s+/g, '_');
+  const currentStatusConfig = RENEWAL_STATUSES[normalizedStatus] || RENEWAL_STATUSES.PENDING_REVIEW;
+  const isRejected = normalizedStatus === 'REJECTED' || normalizedStatus === 'REFUSED';
+  const isAccepted = normalizedStatus === 'ACCEPTED';
+  const isLocked = isRejected || isAccepted;
 
   return (
     <>
@@ -139,23 +157,30 @@ const { id } = useParams();
           </div>
 
           <div className="flex gap-3 items-center flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Workflow Status:</span>
-              <select
-                value={status}
-                onChange={(e) => handleUpdateStatus(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
-              >
-                {Object.keys(RENEWAL_STATUSES).map(k => (
-                  <option key={k} value={RENEWAL_STATUSES[k].label}>{RENEWAL_STATUSES[k].label}</option>
-                ))}
-              </select>
-            </div>
-            {!renewal.noticeSent && (
-              <Button onClick={handleSendNoticeDirect} variant="primary" className="text-xs font-bold">
-                <Send size={14} className="mr-1.5" />
-                Send Notice
-              </Button>
+            <span className={`px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider border ${currentStatusConfig.color}`}>
+              {currentStatusConfig.label}{isRejected ? ' (View Only)' : ''}
+            </span>
+            {!isLocked && (
+              <>
+                <Button
+                  onClick={() => handleDecision('ACCEPTED')}
+                  disabled={submittingDecision}
+                  variant="primary"
+                  className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white border-none"
+                >
+                  <CheckCircle2 size={14} className="mr-1.5" />
+                  Accept Renewal
+                </Button>
+                <Button
+                  onClick={() => handleDecision('REJECTED')}
+                  disabled={submittingDecision}
+                  variant="secondary"
+                  className="text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
+                >
+                  <XCircle size={14} className="mr-1.5" />
+                  Reject Renewal
+                </Button>
+              </>
             )}
           </div>
         </section>
@@ -325,12 +350,14 @@ const { id } = useParams();
                         <button className="p-1.5 hover:text-indigo-600 hover:bg-white rounded-lg transition-colors text-slate-400">
                           <Download size={14} />
                         </button>
-                        <button
-                          onClick={() => handleDeleteDoc(doc.id)}
-                          className="p-1.5 hover:text-rose-600 hover:bg-white rounded-lg transition-colors text-slate-400"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {!isRejected && (
+                          <button
+                            onClick={() => handleDeleteDoc(doc.id)}
+                            className="p-1.5 hover:text-rose-600 hover:bg-white rounded-lg transition-colors text-slate-400"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))
@@ -338,28 +365,30 @@ const { id } = useParams();
               </div>
             </div>
 
-            <form onSubmit={handleUploadDoc} className="border-t border-slate-100 pt-4 flex gap-2">
-              <input
-                type="text"
-                placeholder="Document file name (e.g. signed_lease.pdf)"
-                value={docName}
-                onChange={(e) => setDocName(e.target.value)}
-                required
-                className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500 transition-all text-slate-800"
-              />
-              <select
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-                className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
-              >
-                <option value="Agreement">Agreement</option>
-                <option value="Correspondence">Letter</option>
-                <option value="Notice">Notice</option>
-              </select>
-              <Button type="submit" variant="secondary" className="text-xs font-bold h-9">
-                <Plus size={14} />
-              </Button>
-            </form>
+            {!isRejected && (
+              <form onSubmit={handleUploadDoc} className="border-t border-slate-100 pt-4 flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Document file name (e.g. signed_lease.pdf)"
+                  value={docName}
+                  onChange={(e) => setDocName(e.target.value)}
+                  required
+                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500 transition-all text-slate-800"
+                />
+                <select
+                  value={docType}
+                  onChange={(e) => setDocType(e.target.value)}
+                  className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+                >
+                  <option value="Agreement">Agreement</option>
+                  <option value="Correspondence">Letter</option>
+                  <option value="Notice">Notice</option>
+                </select>
+                <Button type="submit" variant="secondary" className="text-xs font-bold h-9">
+                  <Plus size={14} />
+                </Button>
+              </form>
+            )}
           </Card>
 
           {/* Internal Notes */}
@@ -383,19 +412,21 @@ const { id } = useParams();
               </div>
             </div>
 
-            <form onSubmit={handleAddNote} className="border-t border-slate-100 pt-4 flex gap-2">
-              <input
-                type="text"
-                placeholder="Write an internal note..."
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-                required
-                className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500 transition-all text-slate-800"
-              />
-              <Button type="submit" variant="primary" className="text-xs font-bold h-9">
-                Add Note
-              </Button>
-            </form>
+            {!isRejected && (
+              <form onSubmit={handleAddNote} className="border-t border-slate-100 pt-4 flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Write an internal note..."
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  required
+                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-indigo-500 transition-all text-slate-800"
+                />
+                <Button type="submit" variant="primary" className="text-xs font-bold h-9">
+                  Add Note
+                </Button>
+              </form>
+            )}
           </Card>
         </div>
 

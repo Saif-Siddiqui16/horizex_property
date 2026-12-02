@@ -93,7 +93,7 @@ export const propertiesApi = masterApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [{ type: 'Units', id: 'LIST' }, { type: 'Properties', id: 'LIST' }, 'Dashboard'],
+      invalidatesTags: [{ type: 'Units', id: 'LIST' }, { type: 'Properties', id: 'LIST' }, { type: 'Tenants', id: 'LIST' }, 'Dashboard'],
     }),
     updateUnit: builder.mutation({
       query: ({ id, ...body }) => ({
@@ -105,6 +105,7 @@ export const propertiesApi = masterApi.injectEndpoints({
         { type: 'Units', id },
         { type: 'Units', id: 'LIST' },
         { type: 'Properties', id: 'LIST' },
+        { type: 'Tenants', id: 'LIST' },
         'Dashboard',
       ],
     }),

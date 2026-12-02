@@ -93,18 +93,24 @@ const OutstandingDues = () => {
   const [paymentForm, setPaymentForm] = useState({ amount: '', paymentMethod: 'Cash' });
 
   const handleRecordPayment = async () => {
-    if (!selectedInvoice || !paymentForm.amount) {
-      alert('Please enter a valid amount');
+    const payAmt = parseFloat(paymentForm.amount);
+    const maxBalance = Number(selectedInvoice?.amount ?? selectedInvoice?.balanceRemaining ?? 0);
+    if (!selectedInvoice || Number.isNaN(payAmt) || payAmt <= 0) {
+      alert('Please enter a valid payment amount greater than 0.');
+      return;
+    }
+    if (maxBalance > 0 && payAmt > maxBalance) {
+      alert(`Payment amount cannot exceed remaining balance ($${maxBalance.toLocaleString('en-CA')}).`);
       return;
     }
 
     try {
       await api.post('/api/admin/payments', {
         invoiceId: selectedInvoice.id,
-        amount: parseFloat(paymentForm.amount),
+        amount: payAmt,
         paymentMethod: paymentForm.paymentMethod
       });
-      alert('Payment recorded successfully');
+      alert(payAmt < maxBalance ? `Partial payment of $${payAmt.toLocaleString('en-CA')} recorded successfully.` : 'Full payment recorded successfully.');
       setShowPaymentModal(false);
       setSelectedInvoice(null);
       setPaymentForm({ amount: '', paymentMethod: 'Cash' });
@@ -112,7 +118,7 @@ const OutstandingDues = () => {
 
     } catch (error) {
       console.error('Error recording payment:', error);
-      alert('Failed to record payment');
+      alert(error?.response?.data?.message || 'Failed to record payment');
     }
   };
 
@@ -181,7 +187,9 @@ const OutstandingDues = () => {
                     const invoiceNum = d.invoice || d.invoiceNumber || '-';
                     const tenantName = getTenantName(d.tenant || d.tenantObj) || 'Tenant';
                     const unitName = getUnitName(d.unit || d.lease?.unit) || 'Unit';
-                    const amt = Number(d.amount ?? d.balanceRemaining ?? 0);
+                    const amt = Number(d.amount ?? d.balanceRemaining ?? d.outstandingBalance ?? 0);
+                    const totalDue = Number(d.amountDue ?? d.totalAmount ?? amt);
+                    const paidAmt = Number(d.amountPaid ?? Math.max(0, totalDue - amt));
 
                     return (
                       <tr key={invoiceNum} className="hover:bg-slate-50/50 transition-colors">
@@ -200,7 +208,14 @@ const OutstandingDues = () => {
                           </span>
                         </td>
                         <td className="p-4 text-sm text-slate-500 whitespace-nowrap">{d.leaseType || 'Full Unit'}</td>
-                        <td className="p-4 text-sm font-bold font-mono text-slate-900 whitespace-nowrap italic">$ {amt.toLocaleString('en-CA')}</td>
+                        <td className="p-4 text-sm font-bold font-mono text-slate-900 whitespace-nowrap italic">
+                          <div>$ {amt.toLocaleString('en-CA')}</div>
+                          {paidAmt > 0 && (
+                            <div className="text-[10px] font-semibold not-italic text-emerald-600 mt-0.5">
+                              Paid: ${paidAmt.toLocaleString('en-CA')} / ${totalDue.toLocaleString('en-CA')}
+                            </div>
+                          )}
+                        </td>
                         <td className="p-4 text-sm text-slate-600 whitespace-nowrap">{d.dueDate || 'N/A'}</td>
                         <td className="p-4 text-sm">
                           <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border whitespace-nowrap ${d.status === 'Overdue'
@@ -294,6 +309,11 @@ const OutstandingDues = () => {
                 <div className="col-span-2 p-6 rounded-2xl bg-rose-50 border border-rose-100 text-center shadow-inner">
                   <p className="text-[10px] font-black uppercase tracking-widest text-rose-400 mb-1">Balance Remaining</p>
                   <p className="text-3xl font-black text-rose-700 font-mono italic">$ {Number(selectedInvoice.amount || 0).toLocaleString('en-CA')}</p>
+                  {Number(selectedInvoice.amountPaid || 0) > 0 && (
+                    <p className="text-xs font-bold text-emerald-700 mt-2">
+                      Paid So Far: ${Number(selectedInvoice.amountPaid).toLocaleString('en-CA')} of ${Number(selectedInvoice.amountDue || (Number(selectedInvoice.amount || 0) + Number(selectedInvoice.amountPaid || 0))).toLocaleString('en-CA')}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -327,14 +347,45 @@ const OutstandingDues = () => {
 
               <div className="space-y-6 mb-8">
                 <label className="flex flex-col gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Payment Amount ($)</span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Payment Amount ($)</span>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentForm({ ...paymentForm, amount: String(selectedInvoice.amount || 0) })}
+                      className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800"
+                    >
+                      Pay Full (${Number(selectedInvoice.amount || 0).toLocaleString('en-CA')})
+                    </button>
+                  </div>
                   <input
                     type="number"
+                    step="0.01"
+                    min="0.01"
+                    max={Number(selectedInvoice.amount || 0)}
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
                     placeholder="0.00"
                     className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-lg font-black font-mono focus:ring-4 focus:ring-primary-500/10 focus:border-primary-500 outline-none transition-all"
                   />
+                  {(() => {
+                    const entered = parseFloat(paymentForm.amount);
+                    const maxBal = Number(selectedInvoice.amount || 0);
+                    if (!Number.isNaN(entered) && entered > 0 && entered < maxBal) {
+                      return (
+                        <span className="text-xs font-bold text-amber-600">
+                          Partial Payment — Remaining Balance: ${(maxBal - entered).toLocaleString('en-CA', { minimumFractionDigits: 2 })}
+                        </span>
+                      );
+                    }
+                    if (!Number.isNaN(entered) && entered === maxBal && maxBal > 0) {
+                      return (
+                        <span className="text-xs font-bold text-emerald-600">
+                          Full Payment — Invoice will be marked PAID ($0 remaining)
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
                 </label>
 
                 <label className="flex flex-col gap-2">

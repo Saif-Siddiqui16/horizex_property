@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
+import { loggedOut } from '../../store';
 import {
     LayoutDashboard,
     Building2,
@@ -18,6 +20,7 @@ import clsx from 'clsx';
 
 export const OwnerSidebar = ({ isOpen, setIsOpen }) => {
     const navigate = useNavigate();
+    const dispatch = useDispatch();
     const [logoUrl, setLogoUrl] = useState(() => {
         const stored = localStorage.getItem('companyLogoUrl');
         if (stored && stored !== 'null' && stored !== 'undefined') return stored;
@@ -54,6 +57,7 @@ export const OwnerSidebar = ({ isOpen, setIsOpen }) => {
     }, []);
 
     const handleLogout = () => {
+        dispatch(loggedOut());
         localStorage.removeItem('isOwnerLoggedIn');
         localStorage.removeItem('ownerId');
         navigate('/owner/login');

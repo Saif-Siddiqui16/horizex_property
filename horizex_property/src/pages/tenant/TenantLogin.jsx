@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { Mail, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import api from '../../api/client';
+import { setCredentials } from '../../store';
 
 export const TenantLogin = () => {
     const [email, setEmail] = useState('');
@@ -10,6 +12,7 @@ export const TenantLogin = () => {
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
+    const dispatch = useDispatch();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -26,6 +29,7 @@ export const TenantLogin = () => {
             }
 
             const { accessToken, user } = res.data;
+            dispatch(setCredentials({ user, accessToken }));
             localStorage.setItem('accessToken', accessToken);
             localStorage.setItem('tenantLoggedIn', 'true');
             localStorage.setItem('currentTenantId', user.id);

@@ -18,128 +18,16 @@ const KNOWN_EMPLOYEES = {
   '8': { firstName: 'a', lastName: 's', employeeNo: 'EMP-APEX-2026-00008', department: 'Accounting', designation: 'Accountant', salary: 4600 },
 };
 
-const DEFAULT_RUNS = [
-  {
-    id: 'pay-2026-003',
-    payrollNo: 'PAY-APEX-2026-003',
-    payslipNo: 'PS-APEX-2026-0003',
-    employeeId: 4,
-    employeeName: 'Sarah Smith',
-    employeeNo: 'EMP-APEX-2026-00004',
-    department: 'Operations',
-    companyId: 1,
-    buildingId: 1,
-    buildingName: 'Apex Corporate Plaza',
-    payrollMonth: '2026-07',
-    periodStart: '2026-07-01',
-    periodEnd: '2026-07-31',
-    cycle: 'Monthly',
-    basicSalary: 4500,
-    allowances: 450,
-    bonus: 500,
-    overtimePay: 0,
-    deductions: 200,
-    tax: 540,
-    netSalary: 4710,
-    status: 'Pending Approval',
-    createdAt: '2026-07-31T17:00:00Z',
-    createdBy: 'Admin User',
-    updatedAt: '2026-07-31T17:00:00Z',
-    updatedBy: 'Admin User',
-    generatedBy: 'Admin User',
-    generatedAt: '2026-07-31T17:00:00Z',
-    approvedBy: null,
-    approvedAt: null,
-    paidBy: null,
-    paidAt: null,
-  },
-  {
-    id: 'pay-2026-002',
-    payrollNo: 'PAY-APEX-2026-002',
-    payslipNo: 'PS-APEX-2026-0002',
-    employeeId: 5,
-    employeeName: 'Mike Johnson',
-    employeeNo: 'EMP-APEX-2026-00005',
-    department: 'Maintenance',
-    companyId: 1,
-    buildingId: 1,
-    buildingName: 'Apex Corporate Plaza',
-    payrollMonth: '2026-06',
-    periodStart: '2026-06-01',
-    periodEnd: '2026-06-30',
-    cycle: 'Monthly',
-    basicSalary: 3800,
-    allowances: 380,
-    bonus: 200,
-    overtimePay: 0,
-    deductions: 150,
-    tax: 456,
-    netSalary: 3774,
-    status: 'Paid',
-    createdAt: '2026-06-30T17:00:00Z',
-    createdBy: 'Admin User',
-    updatedAt: '2026-07-02T10:00:00Z',
-    updatedBy: 'Admin User',
-    generatedBy: 'Admin User',
-    generatedAt: '2026-06-30T17:00:00Z',
-    approvedBy: 'Admin User',
-    approvedAt: '2026-07-01T09:00:00Z',
-    paidBy: 'Admin User',
-    paidAt: '2026-07-02T10:00:00Z',
-  },
-  {
-    id: 'pay-2026-001',
-    payrollNo: 'PAY-APEX-2026-001',
-    payslipNo: 'PS-APEX-2026-0001',
-    employeeId: 4,
-    employeeName: 'Sarah Smith',
-    employeeNo: 'EMP-APEX-2026-00004',
-    department: 'Operations',
-    companyId: 1,
-    buildingId: 1,
-    buildingName: 'Apex Corporate Plaza',
-    payrollMonth: '2026-06',
-    periodStart: '2026-06-01',
-    periodEnd: '2026-06-30',
-    cycle: 'Monthly',
-    basicSalary: 4500,
-    allowances: 450,
-    bonus: 0,
-    overtimePay: 320,
-    deductions: 200,
-    tax: 540,
-    netSalary: 4530,
-    status: 'Paid',
-    createdAt: '2026-06-30T16:00:00Z',
-    createdBy: 'Admin User',
-    updatedAt: '2026-07-02T10:00:00Z',
-    updatedBy: 'Admin User',
-    generatedBy: 'Admin User',
-    generatedAt: '2026-06-30T16:00:00Z',
-    approvedBy: 'Admin User',
-    approvedAt: '2026-07-01T09:00:00Z',
-    paidBy: 'Admin User',
-    paidAt: '2026-07-02T10:00:00Z',
-  },
-];
+const DEFAULT_RUNS = [];
 
 const getStore = () => {
   const raw = localStorage.getItem(KEY);
-  if (!raw) {
-    localStorage.setItem(KEY, JSON.stringify(DEFAULT_RUNS));
-    localStorage.setItem(RUN_SEQ_KEY, '4');
-    localStorage.setItem(SLIP_SEQ_KEY, '4');
-    return [...DEFAULT_RUNS];
-  }
+  if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      localStorage.setItem(KEY, JSON.stringify(DEFAULT_RUNS));
-      return [...DEFAULT_RUNS];
-    }
-    return parsed;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return [...DEFAULT_RUNS];
+    return [];
   }
 };
 

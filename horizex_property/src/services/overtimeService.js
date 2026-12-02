@@ -5,44 +5,17 @@ import payrollSettingsService from './payrollSettingsService';
 
 const KEY = 'mock_overtime';
 
-const DEFAULT_OVERTIME = [
-  {
-    id: 1,
-    employeeId: 4,
-    employeeName: 'Sarah Smith',
-    companyId: 1,
-    date: '2026-06-28',
-    hours: 2,
-    status: 'Approved',
-    paidStatus: 'Unpaid',
-    createdAt: '2026-06-28T17:30:00Z',
-    createdBy: 'Sarah Smith',
-    updatedAt: '2026-06-28T18:00:00Z',
-    updatedBy: 'Admin User'
-  },
-  {
-    id: 2,
-    employeeId: 5,
-    employeeName: 'Mike Johnson',
-    companyId: 1,
-    date: '2026-06-29',
-    hours: 1.5,
-    status: 'Pending',
-    paidStatus: 'Unpaid',
-    createdAt: '2026-06-29T18:15:00Z',
-    createdBy: 'Mike Johnson',
-    updatedAt: '2026-06-29T18:15:00Z',
-    updatedBy: 'Mike Johnson'
-  }
-];
+const DEFAULT_OVERTIME = [];
 
 const getStore = () => {
   const data = localStorage.getItem(KEY);
-  if (!data) {
-    localStorage.setItem(KEY, JSON.stringify(DEFAULT_OVERTIME));
-    return DEFAULT_OVERTIME;
+  if (!data) return [];
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
-  return JSON.parse(data);
 };
 
 const setStore = (val) => localStorage.setItem(KEY, JSON.stringify(val));

@@ -90,8 +90,8 @@ export const MaintenanceRequestTable = ({ requests, onSelect, onStatusChange, on
             ) : (
               requests.map((req) => (
                 <tr key={req.id} className="hover:bg-slate-50/20">
-                  <td className="px-4 py-3 font-mono font-bold text-slate-700">{req.id}</td>
-                  <td className="px-4 py-3">{req.buildingName || req.buildingId} - Apt {String(req.apartmentId).replace(/^unit-/i, '')}</td>
+                  <td className="px-4 py-3 font-mono font-bold text-slate-700 whitespace-nowrap">{req.ticketNumber || req.displayId || String(req.id).slice(0, 8).toUpperCase()}</td>
+                  <td className="px-4 py-3">{req.buildingName || req.buildingId} - {String(req.apartmentId).replace(/^unit-/i, '')}</td>
                   <td className="px-4 py-3">{req.category}</td>
                   <td className="px-4 py-3 truncate max-w-[180px]">{req.description}</td>
                   <td className="px-4 py-3">

@@ -130,8 +130,7 @@ const NAV_ITEMS = [
       { label: "Dashboard", tKey: "sidebar.payroll_dash", path: "/payroll/dashboard" },
       { label: "Employees", tKey: "sidebar.employees", path: "/payroll/employees" },
       { label: "Attendance", tKey: "sidebar.attendance", path: "/payroll/attendance" },
-      { label: "Run Payroll", tKey: "sidebar.run_payroll", path: "/payroll/run" },
-      { label: "Audit Timeline", tKey: "sidebar.payroll_timeline", path: "/payroll/timeline" }
+      { label: "Run Payroll", tKey: "sidebar.run_payroll", path: "/payroll/run" }
     ]
   },
   {

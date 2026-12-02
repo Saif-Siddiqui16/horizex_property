@@ -275,11 +275,11 @@ export const Maintenance = () => {
       else status = t.status || 'New';
 
       const resolvedBuildingName = t.property?.name || (properties.find(p => p.id === t.propertyId)?.name) || t.building || t.propertyId || 'Building';
-      const resolvedUnitNumber = t.unit?.unitNumber || String(t.unitId || '').replace(/^unit-/i, '') || t.unit || 'Unit';
+      const resolvedUnitNumber = t.unitNumber || (typeof t.unit === 'string' && t.unit !== 'N/A' ? t.unit : t.unit?.unitNumber) || 'Unit';
 
       return {
         id: t.id,
-        ticketNumber: `TICK-${String(t.id).slice(0, 8).toUpperCase()}`,
+        ticketNumber: t.displayId || `TCK-${String(t.id).slice(0, 6).toUpperCase()}`,
         buildingId: resolvedBuildingName,
         buildingName: resolvedBuildingName,
         apartmentId: resolvedUnitNumber,
@@ -866,11 +866,11 @@ export const Maintenance = () => {
                     <div className="flex flex-col gap-2.5">
                       <div className="flex justify-between">
                         <span>Ticket ID:</span>
-                        <span className="font-mono font-bold text-slate-800">{focusedRequest.id}</span>
+                        <span className="font-mono font-bold text-slate-800">{focusedRequest.ticketNumber || focusedRequest.displayId || String(focusedRequest.id).slice(0, 8).toUpperCase()}</span>
                       </div>
                       <div className="flex justify-between">
                         <span>Property:</span>
-                        <span className="font-bold text-slate-800">{focusedRequest.buildingName || focusedRequest.buildingId} - Apt {String(focusedRequest.apartmentId).replace(/^unit-/i, '')}</span>
+                        <span className="font-bold text-slate-800">{focusedRequest.buildingName || focusedRequest.buildingId} - {String(focusedRequest.apartmentId).replace(/^unit-/i, '')}</span>
                       </div>
                       <div className="flex justify-between">
                         <span>Category:</span>

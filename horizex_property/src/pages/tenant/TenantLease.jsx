@@ -101,6 +101,47 @@ export const TenantLease = () => {
         </section>
       )}
 
+      {/* LEASE RENEWALS (REAL DATA ONLY) */}
+      {hasLease && Array.isArray(lease?.renewals) && lease.renewals.length > 0 && (
+        <section className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-black text-slate-800">Lease Renewals</h3>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+              {lease.renewals.length} {lease.renewals.length === 1 ? 'Record' : 'Records'}
+            </span>
+          </div>
+          <div className="space-y-3">
+            {lease.renewals.map((ren) => {
+              const st = String(ren.status || '').toUpperCase();
+              const badgeCls =
+                st === 'ACCEPTED'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : st === 'REJECTED'
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200';
+              return (
+                <div
+                  key={ren.id}
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-slate-800">
+                      Proposed Rent: ${Number(ren.proposedRent || 0).toLocaleString('en-CA')} / mo
+                    </p>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Proposed New End Date: {ren.proposedEndDate ? formatDisplayDate(ren.proposedEndDate) : 'N/A'}
+                    </p>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border w-fit ${badgeCls}`}>
+                    {st.replace('_', ' ')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* CONTACT SUPPORT */}
       <section className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-6 max-w-xl">
         <h3 className="text-lg font-black text-slate-800">Contact Support</h3>

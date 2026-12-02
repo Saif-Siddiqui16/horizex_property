@@ -17,7 +17,7 @@ import {
 import { useParams, useNavigate } from 'react-router-dom';
 
 import { Button } from '../components/Button';
-import { Plus, Search, User, Eye, Trash2, FileText, Shield, Download, Upload, ArrowLeft, Calendar, FileCheck, AlertCircle, Pencil, Mail, Smartphone, Send, CheckCircle, Building2, Gavel, Copy, Check } from 'lucide-react';
+import { Plus, Search, User, Eye, EyeOff, Trash2, FileText, Shield, Download, Upload, ArrowLeft, Calendar, FileCheck, AlertCircle, Pencil, Mail, Smartphone, Send, CheckCircle, Building2, Gavel, Copy, Check } from 'lucide-react';
 import clsx from 'clsx';
 import api from '../api/client';
 import { AccessControl } from '../components/AccessControl';
@@ -85,6 +85,7 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
   const [pagination, setPagination] = useState({ page: 1, limit: 25 });
   const [activeCopyMenuId, setActiveCopyMenuId] = useState(null);
   const [copiedState, setCopiedState] = useState({ id: null, type: null });
+  const [showTenantPassword, setShowTenantPassword] = useState(false);
 
   useEffect(() => {
     const handleOutsideClick = (e) => {
@@ -328,6 +329,18 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
 
     const formData = new FormData(form);
     const getVal = (name) => formData.get(name) || '';
+    const rawPassword = String(getVal('password') || '');
+
+    if (tenantType !== 'Company') {
+      if (!editingTenant && rawPassword.trim().length < 6) {
+        setErrors({ password: 'Password is required and must be at least 6 characters.' });
+        return;
+      }
+      if (editingTenant && rawPassword && rawPassword.trim().length < 6) {
+        setErrors({ password: 'Password must be at least 6 characters.' });
+        return;
+      }
+    }
 
     const activeCompanyId = localStorage.getItem('global_selected_company_id');
 
@@ -341,6 +354,7 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
       type: tenantType,
       email: getVal('email'),
       phone: cleanPhone,
+      ...(rawPassword ? { password: rawPassword } : {}),
       parentId: tenantType === 'Resident' ? selectedParentId : null,
       propertyId: selectedPropertyId || null,
       propertyName: selectedPropObj?.name || null,
@@ -1175,6 +1189,33 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
                         <p className="text-[10px] text-slate-500 font-medium ml-1 italic">Canadian/US format supported (e.g. 514-123-4567)</p>
                       </div>
                     </div>
+
+                    {tenantType !== 'Company' && (
+                      <div className="flex flex-col gap-2">
+                        <label className="text-sm font-semibold text-slate-700 ml-1">
+                          Portal Password {editingTenant ? '(Optional)' : ''}
+                        </label>
+                        <div className="relative">
+                          <input
+                            name="password"
+                            type={showTenantPassword ? 'text' : 'password'}
+                            placeholder={editingTenant ? 'Leave blank to keep current password' : 'Min. 6 characters'}
+                            required={!editingTenant}
+                            minLength={6}
+                            className={`pl-5 pr-12 py-3.5 w-full rounded-2xl border ${errors.password ? 'border-red-500 bg-red-50' : 'border-slate-200 bg-slate-50/50'} outline-none focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all font-medium text-slate-800`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowTenantPassword(prev => !prev)}
+                            className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                            aria-label={showTenantPassword ? 'Hide password' : 'Show password'}
+                          >
+                            {showTenantPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                        {errors.password && <p className="text-red-500 text-xs mt-1 ml-1 font-medium">{errors.password}</p>}
+                      </div>
+                    )}
                   </div>
 
                   {/* Resident Linking */}

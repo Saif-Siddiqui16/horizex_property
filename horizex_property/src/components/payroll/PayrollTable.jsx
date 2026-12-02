@@ -62,9 +62,8 @@ export const PayrollTable = ({ records = [], onApprove, onReject, onPay, onViewP
               <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Location</th>
               <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Period / Cycle</th>
               <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">Basic</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">Allowances</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">Overtime</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">Deductions/Tax</th>
+              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center whitespace-nowrap">Present / Leave Days</th>
+              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">Deduction</th>
               <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right font-black whitespace-nowrap">Net Salary</th>
               <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Status</th>
               <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">Actions</th>
@@ -73,7 +72,7 @@ export const PayrollTable = ({ records = [], onApprove, onReject, onPay, onViewP
           <tbody className="divide-y divide-slate-50 text-slate-600 text-sm">
             {records.length === 0 ? (
               <tr>
-                <td colSpan="11" className="p-12 text-center text-slate-400">
+                <td colSpan="10" className="p-12 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <span className="text-2xl text-slate-300">∅</span>
                     <p className="font-semibold text-slate-500">No payroll runs found</p>
@@ -114,14 +113,18 @@ export const PayrollTable = ({ records = [], onApprove, onReject, onPay, onViewP
                     <td className="px-5 py-4 text-right font-semibold text-slate-700 whitespace-nowrap">
                       ${rec.basicSalary?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td className="px-5 py-4 text-right text-slate-500 whitespace-nowrap">
-                      +${rec.allowances?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-5 py-4 text-right text-indigo-600 font-medium whitespace-nowrap">
-                      +${rec.overtimePay?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <td className="px-5 py-4 text-center whitespace-nowrap">
+                      <div className="flex flex-col items-center">
+                        <span className="font-bold text-slate-800 text-xs">
+                          {rec.payableDays ?? rec.monthDays ?? 0} / {rec.monthDays ?? 30} days
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          P: {rec.presentDays ?? 0} · L: {rec.paidLeaveDays ?? 0}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-5 py-4 text-right text-rose-500 text-xs whitespace-nowrap">
-                      -${((rec.deductions || 0) + (rec.tax || 0))?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      -${(rec.deductions || 0)?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="px-5 py-4 text-right font-bold text-slate-900 bg-slate-50/30 whitespace-nowrap">
                       ${rec.netSalary?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

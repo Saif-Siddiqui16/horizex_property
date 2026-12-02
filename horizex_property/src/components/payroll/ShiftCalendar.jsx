@@ -96,25 +96,6 @@ export const ShiftCalendar = ({ shifts = [], employees = [], onEdit, onDelete, o
           );
         })}
       </div>
-
-      {/* Mock Shift Rotation Trigger */}
-      <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-card hover:shadow-md transition-all flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-500 flex items-center justify-center shrink-0">
-            <ArrowRightLeft size={22} />
-          </div>
-          <div>
-            <h4 className="font-bold text-slate-800">Shift Rotation Scheme (Mock)</h4>
-            <p className="text-xs text-slate-400 mt-1">Configure automated shift cycles, bi-weekly handovers, or morning/evening schedule switching models.</p>
-          </div>
-        </div>
-        <button 
-          onClick={() => onRotate && onRotate()}
-          className="bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-lg transition-all border-none cursor-pointer"
-        >
-          Configure Rotation
-        </button>
-      </div>
     </div>
   );
 };

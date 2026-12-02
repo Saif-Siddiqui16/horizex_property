@@ -9,20 +9,24 @@ import {
   useUpdateEmployeeMutation,
   useDeleteEmployeeMutation,
   useGetCompaniesQuery,
-  useGetPropertiesQuery
+  useGetPropertiesQuery,
+  useGetShiftsQuery,
 } from '../../store';
 import departmentService from '../../services/departmentService';
-import shiftService from '../../services/shiftService';
 import permissionService from '../../services/permissionService';
 import { EmployeeTable } from '../../components/payroll/EmployeeTable';
+
+const EMPTY_ARRAY = [];
+
 export const EmployeeDirectory = () => {
   const location = useLocation();
   const [selectedCompanyId, setSelectedCompanyId] = useState(() => {
     return localStorage.getItem('global_selected_company_id') || localStorage.getItem('companyContext') || '';
   });
 
-  const { data: companiesRaw = [] } = useGetCompaniesQuery();
-  const { data: propertiesRaw = [] } = useGetPropertiesQuery();
+  const { data: companiesRaw = EMPTY_ARRAY } = useGetCompaniesQuery();
+  const { data: propertiesRaw = EMPTY_ARRAY } = useGetPropertiesQuery();
+  const { data: rtkShifts = EMPTY_ARRAY } = useGetShiftsQuery();
 
   // Strictly real PostgreSQL database records only - zero mock fallback
   const companies = Array.isArray(companiesRaw) ? companiesRaw : [];
@@ -60,11 +64,41 @@ export const EmployeeDirectory = () => {
   // Form States
   const [form, setForm] = useState({
     firstName: '', lastName: '', email: '', phone: '',
-    companyId: selectedCompanyId && selectedCompanyId !== 'all' ? selectedCompanyId : '1',
-    buildingId: '1', department: 'Operations',
+    companyId: selectedCompanyId && selectedCompanyId !== 'all' ? selectedCompanyId : '',
+    buildingId: '', department: 'Operations',
     designation: '', employmentType: 'Full-time', shiftId: '1',
     salary: '3500', status: 'Active'
   });
+
+  const formBuildings = useMemo(() => {
+    if (!form.companyId) return rawBuildings;
+    return rawBuildings.filter(b => String(b.companyId) === String(form.companyId));
+  }, [rawBuildings, form.companyId]);
+
+  const handleFormCompanyChange = (nextCompId) => {
+    const matchingBldgs = rawBuildings.filter(b => String(b.companyId) === String(nextCompId));
+    setForm(p => ({
+      ...p,
+      companyId: nextCompId,
+      buildingId: matchingBldgs[0]?.id ? String(matchingBldgs[0].id) : '',
+    }));
+  };
+
+  useEffect(() => {
+    if (companies.length > 0 && (!form.companyId || !companies.some(c => String(c.id) === String(form.companyId)))) {
+      const targetComp = (selectedCompanyId && selectedCompanyId !== 'all' && companies.some(c => String(c.id) === String(selectedCompanyId)))
+        ? selectedCompanyId
+        : String(companies[0].id);
+      const matchingBldgs = rawBuildings.filter(b => String(b.companyId) === String(targetComp));
+      setForm(p => ({
+        ...p,
+        companyId: targetComp,
+        buildingId: matchingBldgs[0]?.id ? String(matchingBldgs[0].id) : '',
+      }));
+    } else if (form.companyId && !form.buildingId && formBuildings.length > 0) {
+      setForm(p => ({ ...p, buildingId: String(formBuildings[0].id) }));
+    }
+  }, [companies, rawBuildings, selectedCompanyId, form.companyId, form.buildingId, formBuildings]);
 
   // RTK Query hooks
   const {
@@ -84,7 +118,11 @@ export const EmployeeDirectory = () => {
   const employees = Array.isArray(rtkEmployees) ? rtkEmployees : [];
 
   useEffect(() => {
-    setShifts(shiftService.getAll());
+    const sorted = Array.isArray(rtkShifts) ? [...rtkShifts].sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0)) : [];
+    setShifts(sorted);
+  }, [rtkShifts]);
+
+  useEffect(() => {
     setDepartments(departmentService.getAll());
   }, []);
 
@@ -355,6 +393,7 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">First Name</label>
                   <input 
                     type="text" 
+                    placeholder="e.g., John"
                     value={form.firstName} 
                     onChange={(e) => setForm(p => ({ ...p, firstName: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium"
@@ -365,6 +404,7 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Last Name</label>
                   <input 
                     type="text" 
+                    placeholder="e.g., Doe"
                     value={form.lastName} 
                     onChange={(e) => setForm(p => ({ ...p, lastName: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium"
@@ -378,6 +418,7 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Email Address</label>
                   <input 
                     type="email" 
+                    placeholder="e.g., john@company.com"
                     value={form.email} 
                     onChange={(e) => setForm(p => ({ ...p, email: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium"
@@ -388,6 +429,7 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Phone Number</label>
                   <input 
                     type="text" 
+                    placeholder="e.g., +1 (514) 555-0100"
                     value={form.phone} 
                     onChange={(e) => setForm(p => ({ ...p, phone: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium"
@@ -400,7 +442,7 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Company</label>
                   <select 
                     value={form.companyId} 
-                    onChange={(e) => setForm(p => ({ ...p, companyId: e.target.value }))}
+                    onChange={(e) => handleFormCompanyChange(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium appearance-none"
                   >
                     {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -413,7 +455,11 @@ export const EmployeeDirectory = () => {
                     onChange={(e) => setForm(p => ({ ...p, buildingId: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium appearance-none"
                   >
-                    {buildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    {formBuildings.length === 0 ? (
+                      <option value="">No Buildings Found</option>
+                    ) : (
+                      formBuildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)
+                    )}
                   </select>
                 </div>
               </div>
@@ -433,6 +479,7 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Designation</label>
                   <input 
                     type="text" 
+                    placeholder="e.g., Property Manager"
                     value={form.designation} 
                     onChange={(e) => setForm(p => ({ ...p, designation: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium"
@@ -459,12 +506,26 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Base Salary ($)</label>
                   <input 
                     type="number" 
+                    placeholder="e.g., 3500"
                     value={form.salary} 
                     onChange={(e) => setForm(p => ({ ...p, salary: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium"
                     required
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Work Shift Schedule</label>
+                <select 
+                  value={form.shiftId} 
+                  onChange={(e) => setForm(p => ({ ...p, shiftId: e.target.value }))}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium appearance-none"
+                >
+                  {shifts.map(s => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.startTime} - {s.endTime})</option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -542,7 +603,7 @@ export const EmployeeDirectory = () => {
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Company</label>
                   <select 
                     value={form.companyId} 
-                    onChange={(e) => setForm(p => ({ ...p, companyId: e.target.value }))}
+                    onChange={(e) => handleFormCompanyChange(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium appearance-none"
                   >
                     {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -555,7 +616,11 @@ export const EmployeeDirectory = () => {
                     onChange={(e) => setForm(p => ({ ...p, buildingId: e.target.value }))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium appearance-none"
                   >
-                    {buildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    {formBuildings.length === 0 ? (
+                      <option value="">No Buildings Found</option>
+                    ) : (
+                      formBuildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)
+                    )}
                   </select>
                 </div>
               </div>

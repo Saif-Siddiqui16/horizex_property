@@ -115,25 +115,15 @@ const DEFAULT_EMPLOYEES = [
 
 const getStore = () => {
   const data = localStorage.getItem(KEY);
-  if (!data) {
-    localStorage.setItem(KEY, JSON.stringify(DEFAULT_EMPLOYEES));
-    localStorage.setItem(SEQ_KEY, '9');
-    return [...DEFAULT_EMPLOYEES];
-  }
-  
+  if (!data) return [];
+
   let list = [];
   try {
-    list = JSON.parse(data);
+    const parsed = JSON.parse(data);
+    list = Array.isArray(parsed) ? parsed : [];
   } catch (e) {
-    list = [...DEFAULT_EMPLOYEES];
+    list = [];
   }
-
-  DEFAULT_EMPLOYEES.forEach(seed => {
-    if (!list.some(item => item.id === seed.id || item.email === seed.email || (item.firstName === seed.firstName && item.lastName === seed.lastName))) {
-      list.push(seed);
-    }
-  });
-  localStorage.setItem(KEY, JSON.stringify(list));
   
   // Non-destructive migration
   let migrated = false;

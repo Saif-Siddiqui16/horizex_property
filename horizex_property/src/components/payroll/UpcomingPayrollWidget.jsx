@@ -2,14 +2,15 @@ import React from 'react';
 import { DollarSign, Clock, Calendar, CheckSquare } from 'lucide-react';
 
 export const UpcomingPayrollWidget = ({ employees = [], settings = {} }) => {
-  const activeCount = employees.filter(e => e.status === 'Active').length;
+  const activeEmployees = employees.filter(e => !e.status || String(e.status).toUpperCase() === 'ACTIVE');
+  const activeCount = activeEmployees.length;
   const cycle = settings.payCycle || 'Monthly';
-  const totalBaseSalary = employees.filter(e => e.status === 'Active').reduce((sum, e) => sum + e.salary, 0);
+  const totalBaseSalary = activeEmployees.reduce((sum, e) => sum + (Number(e.salary) || 0), 0);
   
-  // Basic estimates
-  const estAllowances = activeCount * 450; // $450 average allowances
-  const estTax = totalBaseSalary * 0.15; // 15% estimated average tax
-  const estNet = totalBaseSalary + estAllowances - estTax;
+  // Matches backend Run Payroll calculation (10% allowances, 12% tax)
+  const estAllowances = Math.round(totalBaseSalary * 0.1 * 100) / 100;
+  const estTax = Math.round(totalBaseSalary * 0.12 * 100) / 100;
+  const estNet = Math.round((totalBaseSalary + estAllowances - estTax) * 100) / 100;
 
   const getNextPayday = () => {
     const today = new Date();

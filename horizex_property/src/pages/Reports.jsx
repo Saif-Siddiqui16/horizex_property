@@ -287,17 +287,64 @@ export const Reports = () => {
     return payrollRunsDataRaw.filter(isRecordMatching);
   }, [payrollRunsDataRaw, isRecordMatching]);
 
+  // Helper to resolve tenant name across varying API shapes
+  const resolveTenantName = (obj) => {
+    if (!obj) return '—';
+    if (typeof obj.tenant === 'string' && obj.tenant.trim()) return obj.tenant.trim();
+    if (obj.tenant && typeof obj.tenant === 'object') {
+      const full = `${obj.tenant.firstName || ''} ${obj.tenant.lastName || ''}`.trim();
+      if (full) return full;
+      if (obj.tenant.name && String(obj.tenant.name).trim()) return String(obj.tenant.name).trim();
+      if (obj.tenant.fullName && String(obj.tenant.fullName).trim()) return String(obj.tenant.fullName).trim();
+    }
+    if (obj.tenantName && String(obj.tenantName).trim()) return String(obj.tenantName).trim();
+    return '—';
+  };
+
+  const formatInvoiceMonth = (dateVal) => {
+    if (!dateVal) return '—';
+    const d = new Date(dateVal);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  };
+
+  const activeLeaseUnitIds = useMemo(() => {
+    const ids = new Set();
+    filteredLeases.forEach(l => {
+      if (l.status === 'ACTIVE' || l.status === 'Active') {
+        const uId = l.unitId || l.unit?.id;
+        if (uId) ids.add(String(uId));
+      }
+    });
+    return ids;
+  }, [filteredLeases]);
+
   // Compute Executive Dashboard metrics (100% REAL LIVE DATA - NO DUMMY, NO MOCK, NO FALLBACK)
   const dashData = useMemo(() => {
-    // 1. Dynamic Units & Occupancy Calculation strictly from real properties
+    // 1. Dynamic Units & Occupancy Calculation strictly from real properties & active leases
     let totalApartments = 0;
     let occupiedApartments = 0;
     let vacantApartments = 0;
 
     if (targetProperties.length > 0) {
-      totalApartments = targetProperties.reduce((sum, p) => sum + (p.analytics?.totalUnits || p.units || (Array.isArray(p.unitsList) ? p.unitsList.length : 0)), 0);
-      occupiedApartments = targetProperties.reduce((sum, p) => sum + (p.analytics?.occupiedUnits || (Array.isArray(p.unitsList) ? p.unitsList.filter(u => u.status === 'OCCUPIED' || u.status === 'Leased').length : 0)), 0);
-      vacantApartments = targetProperties.reduce((sum, p) => sum + (p.analytics?.vacantUnits || (Array.isArray(p.unitsList) ? p.unitsList.filter(u => u.status === 'VACANT').length : 0)), 0);
+      targetProperties.forEach((p) => {
+        const units = Array.isArray(p.unitsList) ? p.unitsList : [];
+        if (units.length > 0) {
+          totalApartments += units.length;
+          units.forEach((u) => {
+            const isOcc = u.status === 'OCCUPIED' || u.status === 'Leased' || activeLeaseUnitIds.has(String(u.id));
+            if (isOcc) {
+              occupiedApartments += 1;
+            } else if (u.status === 'VACANT') {
+              vacantApartments += 1;
+            }
+          });
+        } else {
+          totalApartments += Number(p.analytics?.totalUnits || p.units || 0);
+          occupiedApartments += Number(p.analytics?.occupiedUnits || 0);
+          vacantApartments += Number(p.analytics?.vacantUnits || 0);
+        }
+      });
     } else if (!activeBuildingId && backendStats?.portfolio?.totalUnits != null) {
       totalApartments = Number(backendStats.portfolio.totalUnits || 0);
       occupiedApartments = Number(backendStats.portfolio.occupiedUnits || 0);
@@ -338,7 +385,7 @@ export const Reports = () => {
 
       // Total Outstanding Overdue Rent
       outstandingRent = filteredInvoices
-        .filter(inv => inv.status === 'UNPAID' || inv.status === 'OVERDUE' || inv.status === 'PARTIAL')
+        .filter(inv => ['UNPAID', 'OVERDUE', 'PARTIAL', 'PARTIALLY_PAID'].includes(inv.status))
         .reduce((sum, inv) => sum + Math.max(0, Number(inv.amountDue || inv.total || 0) - Number(inv.amountPaid || 0)), 0);
     } else if (!activeBuildingId && backendStats?.financials?.totalCollectedThisMonth != null) {
       currentMonthRevenue = Number(backendStats.financials.totalCollectedThisMonth || 0);
@@ -414,10 +461,11 @@ export const Reports = () => {
     // Real Rent Outstanding Ledger Structure
     const currentMonthCollected = filteredInvoices.reduce((s, inv) => s + Number(inv.amountPaid || 0), 0);
     const totalOverdue = filteredInvoices
-      .filter(inv => inv.status === 'OVERDUE' || inv.status === 'UNPAID')
+      .filter(inv => ['OVERDUE', 'UNPAID', 'PARTIAL', 'PARTIALLY_PAID'].includes(inv.status))
       .reduce((s, inv) => s + Math.max(0, Number(inv.amountDue || 0) - Number(inv.amountPaid || 0)), 0);
 
     const collection = {
+      paid: currentMonthCollected,
       unpaid: totalOverdue,
       collected: currentMonthCollected,
       aging: {
@@ -437,6 +485,7 @@ export const Reports = () => {
     activeBuildingId, 
     targetProperties, 
     filteredInvoices, 
+    activeLeaseUnitIds,
     backendStats
   ]);
 
@@ -444,7 +493,7 @@ export const Reports = () => {
   const liveRentRoll = useMemo(() => {
     if (filteredLeases.length > 0) {
       return filteredLeases.map(l => ({
-        tenantName: l.tenant ? `${l.tenant.firstName || ''} ${l.tenant.lastName || ''}`.trim() : (l.tenantName || '—'),
+        tenantName: resolveTenantName(l),
         buildingName: l.unit?.property?.name || l.buildingName || activeBuildingObj?.name || '—',
         unitNumber: l.unit?.unitNumber || l.unitNumber || '—',
         rentAmount: Number(l.rentAmount || l.rent || 0),
@@ -524,17 +573,18 @@ export const Reports = () => {
       // 2. Live Outstanding Balance (Filtered)
       if (selectedReport === 'Outstanding Balance') {
         let rows = filteredInvoices
-          .filter(inv => inv.status === 'UNPAID' || inv.status === 'OVERDUE' || inv.status === 'PARTIAL')
+          .filter(inv => ['UNPAID', 'OVERDUE', 'PARTIAL', 'PARTIALLY_PAID'].includes(inv.status))
           .map(inv => ({
             invoiceNumber: inv.invoiceNumber || inv.id,
-            tenantName: inv.tenant ? `${inv.tenant.firstName || ''} ${inv.tenant.lastName || ''}`.trim() : (inv.tenantName || '—'),
+            billingMonth: formatInvoiceMonth(inv.dueDate),
+            tenantName: resolveTenantName(inv),
             unitNumber: inv.unit?.unitNumber || inv.lease?.unit?.unitNumber || inv.unitNumber || '—',
             buildingName: inv.unit?.property?.name || inv.lease?.unit?.property?.name || inv.property?.name || activeBuildingObj?.name || '—',
             dueDate: inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '—',
             amountDue: Number(inv.amountDue || inv.total || 0),
             amountPaid: Number(inv.amountPaid || 0),
             overdueBalance: Math.max(0, Number(inv.amountDue || inv.total || 0) - Number(inv.amountPaid || 0)),
-            status: inv.status || 'UNPAID',
+            status: inv.status === 'PARTIALLY_PAID' ? 'PARTIAL' : (inv.status || 'UNPAID'),
           }));
         if (reportFilters.search) {
           const q = reportFilters.search.toLowerCase();
@@ -547,33 +597,45 @@ export const Reports = () => {
       if (selectedReport === 'Rent Collection') {
         let rows = [];
         filteredInvoices.forEach(inv => {
-          const invTenant = inv.tenant ? `${inv.tenant.firstName || ''} ${inv.tenant.lastName || ''}`.trim() : (inv.tenantName || '—');
+          const invTenant = resolveTenantName(inv);
           const invBld = inv.unit?.property?.name || inv.lease?.unit?.property?.name || inv.property?.name || activeBuildingObj?.name || '—';
           const invUnit = inv.unit?.unitNumber || inv.lease?.unit?.unitNumber || inv.unitNumber || '—';
+          const invMonth = formatInvoiceMonth(inv.dueDate);
+          const invNo = inv.invoiceNumber || inv.id;
+          const invBalanceLeft = Math.max(0, Number(inv.amountDue || inv.total || 0) - Number(inv.amountPaid || 0));
+          const invStatusLabel = inv.status === 'PARTIALLY_PAID' || inv.status === 'PARTIAL'
+            ? 'PARTIAL'
+            : (inv.status || 'PAID');
 
           if (Array.isArray(inv.payments) && inv.payments.length > 0) {
             inv.payments.forEach(p => {
               rows.push({
-                receiptNumber: p.referenceId || p.id?.slice(0, 8)?.toUpperCase() || inv.invoiceNumber,
+                receiptNumber: p.referenceId || p.id?.slice(0, 8)?.toUpperCase() || invNo,
+                invoiceNumber: invNo,
+                billingMonth: invMonth,
                 tenantName: invTenant,
                 buildingName: invBld,
                 unitNumber: invUnit,
                 paymentDate: p.paidAt ? new Date(p.paidAt).toLocaleDateString() : '—',
                 amountPaid: Number(p.amount || 0),
-                paymentMethod: p.method || 'Interac / Transfer',
-                status: 'PAID',
+                balanceRemaining: invBalanceLeft,
+                paymentMethod: (p.paymentMethod || p.method || 'BANK_TRANSFER').replace(/_/g, ' '),
+                status: invStatusLabel,
               });
             });
           } else if (Number(inv.amountPaid || 0) > 0) {
             rows.push({
-              receiptNumber: `REC-${inv.invoiceNumber}`,
+              receiptNumber: `REC-${invNo}`,
+              invoiceNumber: invNo,
+              billingMonth: invMonth,
               tenantName: invTenant,
               buildingName: invBld,
               unitNumber: invUnit,
               paymentDate: inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '—',
               amountPaid: Number(inv.amountPaid || 0),
+              balanceRemaining: invBalanceLeft,
               paymentMethod: 'Bank Transfer',
-              status: inv.status === 'PAID' ? 'PAID' : 'PARTIAL',
+              status: invStatusLabel,
             });
           }
         });
@@ -588,7 +650,7 @@ export const Reports = () => {
       if (selectedReport === 'Vacancy Report') {
         const rows = [];
         targetProperties.forEach(p => {
-          (p.unitsList || []).filter(u => u.status === 'VACANT' || !u.lease).forEach(u => {
+          (p.unitsList || []).filter(u => u.status === 'VACANT' && !activeLeaseUnitIds.has(String(u.id))).forEach(u => {
             rows.push({
               buildingName: p.name,
               unitNumber: u.unitNumber || u.number || `Unit ${u.id}`,
@@ -608,7 +670,7 @@ export const Reports = () => {
       // 5. Live Lease Expiry
       if (selectedReport === 'Lease Expiry') {
         let rows = filteredLeases.map(l => ({
-          tenantName: l.tenant ? `${l.tenant.firstName || ''} ${l.tenant.lastName || ''}`.trim() : (l.tenantName || '—'),
+          tenantName: resolveTenantName(l),
           buildingName: l.unit?.property?.name || l.buildingName || activeBuildingObj?.name || '—',
           unitNumber: l.unit?.unitNumber || l.unitNumber || '—',
           startDate: l.startDate ? new Date(l.startDate).toLocaleDateString() : '—',

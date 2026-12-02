@@ -21,12 +21,6 @@ export const PayrollKPICards = ({ kpis = {} }) => {
       color: 'text-blue-500 bg-blue-50/50 border-blue-100',
     },
     {
-      title: 'Active Employees',
-      value: activeEmployees,
-      icon: UserCheck,
-      color: 'text-emerald-500 bg-emerald-50/50 border-emerald-100',
-    },
-    {
       title: 'Present Today',
       value: presentToday,
       icon: CheckCircle,
@@ -39,29 +33,11 @@ export const PayrollKPICards = ({ kpis = {} }) => {
       color: 'text-rose-500 bg-rose-50/50 border-rose-100',
     },
     {
-      title: 'Employees On Leave',
-      value: employeesOnLeave,
-      icon: Calendar,
-      color: 'text-amber-500 bg-amber-50/50 border-amber-100',
-    },
-    {
-      title: 'Late Arrivals',
-      value: lateArrivals,
-      icon: Clock,
-      color: 'text-orange-500 bg-orange-50/50 border-orange-100',
-    },
-    {
       title: 'Payroll This Month',
       value: `$${payrollThisMonth.toLocaleString()}`,
       icon: DollarSign,
       color: 'text-indigo-500 bg-indigo-50/50 border-indigo-100',
     },
-    {
-      title: 'Overtime Cost',
-      value: `$${overtimeCost.toLocaleString()}`,
-      icon: Zap,
-      color: 'text-violet-500 bg-violet-50/50 border-violet-100',
-    }
   ];
 
   return (

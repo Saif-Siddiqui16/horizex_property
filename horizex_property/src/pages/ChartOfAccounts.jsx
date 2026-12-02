@@ -107,6 +107,7 @@ export const ChartOfAccounts = () => {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL'); // ALL, CREDIT, DEBIT
+  const [monthFilter, setMonthFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('NEWEST'); // NEWEST, OLDEST
 
@@ -218,11 +219,20 @@ export const ChartOfAccounts = () => {
     setReportAccount(acc);
     setDateFilter('ALL');
     setTypeFilter('ALL');
+    setMonthFilter('ALL');
     setSearchQuery('');
     setSortOrder('NEWEST');
     setCustomStartDate('');
     setCustomEndDate('');
   };
+
+  const availableMonths = useMemo(() => {
+    const set = new Set();
+    liveTransactions.forEach((tx) => {
+      if (tx.invoiceMonth) set.add(tx.invoiceMonth);
+    });
+    return Array.from(set);
+  }, [liveTransactions]);
 
   // ==========================================
   // FILTER & CUSTOMIZATION LOGIC
@@ -277,14 +287,21 @@ export const ChartOfAccounts = () => {
           return false;
         }
 
+        // Invoice Month Filtering
+        if (monthFilter !== 'ALL' && tx.invoiceMonth !== monthFilter) {
+          return false;
+        }
+
         // Search Query
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           const matchDesc = (tx.description || '').toLowerCase().includes(q);
           const matchRef = (tx.reference || '').toLowerCase().includes(q);
           const matchCat = (tx.category || '').toLowerCase().includes(q);
+          const matchInv = (tx.invoiceNumber || '').toLowerCase().includes(q);
+          const matchMonth = (tx.invoiceMonth || '').toLowerCase().includes(q);
           const matchAmt = String(tx.amount || '').includes(q);
-          if (!matchDesc && !matchRef && !matchCat && !matchAmt) {
+          if (!matchDesc && !matchRef && !matchCat && !matchInv && !matchMonth && !matchAmt) {
             return false;
           }
         }
@@ -296,7 +313,7 @@ export const ChartOfAccounts = () => {
         const timeB = new Date(b.date).getTime();
         return sortOrder === 'NEWEST' ? timeB - timeA : timeA - timeB;
       });
-  }, [liveTransactions, dateFilter, customStartDate, customEndDate, typeFilter, searchQuery, sortOrder]);
+  }, [liveTransactions, dateFilter, customStartDate, customEndDate, typeFilter, monthFilter, searchQuery, sortOrder]);
 
   // Summary Metrics
   const { totalCredits, totalDebits, netFlow } = useMemo(() => {
@@ -741,7 +758,7 @@ export const ChartOfAccounts = () => {
                 <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
                   <p className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Account Balance</p>
                   <p className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-                    $ {parseFloat(reportAccount.openingBalance ?? reportAccount.balance ?? 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    $ {parseFloat(txApiResponse?.account?.balance ?? reportAccount.openingBalance ?? reportAccount.balance ?? 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
 
@@ -852,6 +869,20 @@ export const ChartOfAccounts = () => {
                   )}
 
                   <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+                    {/* Month Filter */}
+                    {availableMonths.length > 0 && (
+                      <select
+                        value={monthFilter}
+                        onChange={(e) => setMonthFilter(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                      >
+                        <option value="ALL">All Months</option>
+                        {availableMonths.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    )}
+
                     {/* Search Input */}
                     <div className="relative w-full sm:w-64">
                       <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
@@ -892,6 +923,7 @@ export const ChartOfAccounts = () => {
                       onClick={() => {
                         setDateFilter('ALL');
                         setTypeFilter('ALL');
+                        setMonthFilter('ALL');
                         setSearchQuery('');
                         setCustomStartDate('');
                         setCustomEndDate('');
@@ -908,6 +940,7 @@ export const ChartOfAccounts = () => {
                         <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                           <th className="py-3 px-4">Date</th>
                           <th className="py-3 px-4">Description / Particulars</th>
+                          <th className="py-3 px-4">Month / Invoice</th>
                           <th className="py-3 px-4">Reference #</th>
                           <th className="py-3 px-4 text-center">Type</th>
                           <th className="py-3 px-4 text-right">Debit ($)</th>
@@ -927,6 +960,18 @@ export const ChartOfAccounts = () => {
                                 <span className="inline-block mt-0.5 text-[10px] text-slate-400 font-normal">
                                   {tx.category}
                                 </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              {tx.invoiceMonth || tx.invoiceNumber ? (
+                                <div>
+                                  <p className="font-bold text-slate-800 text-xs">{tx.invoiceMonth || '-'}</p>
+                                  {tx.invoiceNumber && (
+                                    <span className="text-[10px] font-mono text-slate-400">{tx.invoiceNumber}</span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">-</span>
                               )}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500">

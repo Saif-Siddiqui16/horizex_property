@@ -4,46 +4,17 @@ import payrollTimelineService from './payrollTimelineService';
 
 const KEY = 'mock_leaves';
 
-const DEFAULT_LEAVES = [
-  {
-    id: 1,
-    employeeId: 4,
-    employeeName: 'Sarah Smith',
-    companyId: 1,
-    leaveType: 'Sick',
-    startDate: '2026-06-15',
-    endDate: '2026-06-15',
-    reason: 'Medical checkup',
-    status: 'Approved',
-    createdAt: '2026-06-14T09:00:00Z',
-    createdBy: 'Sarah Smith',
-    updatedAt: '2026-06-14T11:00:00Z',
-    updatedBy: 'Admin User'
-  },
-  {
-    id: 2,
-    employeeId: 5,
-    employeeName: 'Mike Johnson',
-    companyId: 1,
-    leaveType: 'Annual',
-    startDate: '2026-07-10',
-    endDate: '2026-07-15',
-    reason: 'Family summer vacation',
-    status: 'Pending',
-    createdAt: '2026-06-25T10:00:00Z',
-    createdBy: 'Mike Johnson',
-    updatedAt: '2026-06-25T10:00:00Z',
-    updatedBy: 'Mike Johnson'
-  }
-];
+const DEFAULT_LEAVES = [];
 
 const getStore = () => {
   const data = localStorage.getItem(KEY);
-  if (!data) {
-    localStorage.setItem(KEY, JSON.stringify(DEFAULT_LEAVES));
-    return DEFAULT_LEAVES;
+  if (!data) return [];
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
-  return JSON.parse(data);
 };
 
 const setStore = (val) => localStorage.setItem(KEY, JSON.stringify(val));

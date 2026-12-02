@@ -147,29 +147,13 @@ const setStore = (val) => localStorage.setItem(KEY, JSON.stringify(val));
 
 const getCorrectionsStore = () => {
   const data = localStorage.getItem(CORRECTION_KEY);
-  if (!data) {
-    const defaultCorrections = [
-      {
-        id: 1,
-        attendanceId: 2,
-        employeeId: 4,
-        employeeName: 'Sarah Smith',
-        companyId: 1,
-        date: '2026-06-29',
-        requestedClockIn: '2026-06-29T09:00:00Z',
-        requestedClockOut: '2026-06-29T17:00:00Z',
-        reason: 'Keycard reader failure at front entrance',
-        status: 'Pending',
-        createdAt: '2026-06-29T17:30:00Z',
-        createdBy: 'Sarah Smith',
-        updatedAt: '2026-06-29T17:30:00Z',
-        updatedBy: 'Sarah Smith'
-      }
-    ];
-    localStorage.setItem(CORRECTION_KEY, JSON.stringify(defaultCorrections));
-    return defaultCorrections;
+  if (!data) return [];
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
-  return JSON.parse(data);
 };
 
 const setCorrectionsStore = (val) => localStorage.setItem(CORRECTION_KEY, JSON.stringify(val));

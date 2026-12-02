@@ -13,6 +13,8 @@ import { ShiftManagement } from './ShiftManagement';
 import { LeaveManagement } from './LeaveManagement';
 import { OvertimeTracking } from './OvertimeTracking';
 
+const EMPTY_ARRAY = [];
+
 export const AttendanceManagement = ({ defaultTab = 'attendance' }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlTab = searchParams.get('tab');
@@ -85,7 +87,7 @@ const [logs, setLogs] = useState([]);
     return args;
   }, [selectedCompanyId]);
 
-  const { data: rtkLogs = [], refetch: refetchClockLogs } = useGetClockLogsQuery(queryArgs);
+  const { data: rtkLogs = EMPTY_ARRAY, refetch: refetchClockLogs } = useGetClockLogsQuery(queryArgs);
 
   const loadData = () => {
     let items = Array.isArray(rtkLogs) ? [...rtkLogs] : [];
@@ -218,7 +220,6 @@ const [logs, setLogs] = useState([]);
     { key: 'attendance', label: 'Attendance Logs', icon: Clock },
     { key: 'shifts', label: 'Shifts', icon: Calendar },
     { key: 'leaves', label: 'Leaves', icon: FileText },
-    { key: 'overtime', label: 'Overtime', icon: Zap }
   ];
 
   return (
@@ -250,7 +251,6 @@ const [logs, setLogs] = useState([]);
         {/* Tab Views */}
         {activeTab === 'shifts' && <ShiftManagement />}
         {activeTab === 'leaves' && <LeaveManagement />}
-        {activeTab === 'overtime' && <OvertimeTracking />}
 
         {activeTab === 'attendance' && (
           <div className="flex flex-col gap-8">
@@ -302,32 +302,13 @@ const [logs, setLogs] = useState([]);
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-          {/* Logs List Table */}
-          <div className="lg:col-span-2">
-            <AttendanceTable 
-              logs={logs}
-              onEdit={canManage ? handleOverrideOpen : null}
-              onCorrect={handleCorrectionOpen}
-              onSelect={setSelectedLog}
-            />
-          </div>
-
-          {/* Visual Day Activity Timeline */}
-          <div className="flex flex-col gap-6 bg-white border border-slate-100 rounded-3xl p-6 shadow-card">
-            <div className="border-b border-slate-50 pb-4 flex flex-col gap-1">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Detail Visualizer</span>
-              <h4 className="font-bold text-slate-800 text-sm">
-                {selectedLog ? selectedLog.employeeName : 'Select staff member'}
-              </h4>
-              {selectedLog && (
-                <span className="text-xs text-slate-400 font-mono">Date: {formatUSDate(selectedLog.date)}</span>
-              )}
-            </div>
-            
-            <AttendanceTimeline log={selectedLog} />
-          </div>
-        </div>
+        {/* Logs List Table */}
+        <AttendanceTable 
+          logs={logs}
+          onEdit={canManage ? handleOverrideOpen : null}
+          onCorrect={handleCorrectionOpen}
+          onSelect={setSelectedLog}
+        />
           </div>
         )}
       </div>

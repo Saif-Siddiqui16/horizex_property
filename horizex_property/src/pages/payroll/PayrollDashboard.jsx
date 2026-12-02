@@ -12,7 +12,9 @@ import payrollTimelineService from '../../services/payrollTimelineService';
 import { PayrollKPICards } from '../../components/payroll/PayrollKPICards';
 import { PendingLeaveWidget } from '../../components/payroll/PendingLeaveWidget';
 import { UpcomingPayrollWidget } from '../../components/payroll/UpcomingPayrollWidget';
-import { useGetEmployeesQuery, useGetClockLogsQuery, useClockInMutation, useClockOutMutation } from '../../store';
+import { useGetEmployeesQuery, useGetClockLogsQuery, useGetPayrollRunsQuery, useClockInMutation, useClockOutMutation, useCreateLeaveMutation } from '../../store';
+
+const EMPTY_ARRAY = [];
 
 export const PayrollDashboard = () => {
   const navigate = useNavigate();
@@ -28,10 +30,12 @@ export const PayrollDashboard = () => {
     return args;
   }, [companyId]);
 
-  const { data: apiEmployees = [], refetch: refetchEmployees } = useGetEmployeesQuery(queryArgs);
-  const { data: apiClockLogs = [] } = useGetClockLogsQuery(queryArgs);
+  const { data: apiEmployees = EMPTY_ARRAY, refetch: refetchEmployees } = useGetEmployeesQuery(queryArgs);
+  const { data: apiClockLogs = EMPTY_ARRAY } = useGetClockLogsQuery(queryArgs);
+  const { data: apiPayrollRuns = EMPTY_ARRAY } = useGetPayrollRunsQuery(queryArgs);
   const [clockInMutation] = useClockInMutation();
   const [clockOutMutation] = useClockOutMutation();
+  const [createLeaveMutation] = useCreateLeaveMutation();
   const [kpis, setKpis] = useState({});
   const [pendingLeaves, setPendingLeaves] = useState([]);
   const [pendingCorrections, setPendingCorrections] = useState([]);
@@ -47,15 +51,13 @@ export const PayrollDashboard = () => {
 
   // Submit Leave Modal State
   const [leaveModal, setLeaveModal] = useState(false);
-  const [leaveForm, setLeaveForm] = useState({ employeeId: '', leaveType: 'Annual', startDate: '', endDate: '', reason: '' });
+  const [leaveForm, setLeaveForm] = useState({ employeeId: '', leaveType: 'Paid Leave', startDate: new Date().toISOString().split('T')[0], endDate: new Date().toISOString().split('T')[0], reason: '' });
 
   const loadData = () => {
     const compId = localStorage.getItem('global_selected_company_id') || localStorage.getItem('companyContext') || '';
     setCompanyId(compId);
 
-    const emps = Array.isArray(apiEmployees) && apiEmployees.length > 0
-      ? apiEmployees
-      : employeeService.getAll({ companyId: compId });
+    const emps = Array.isArray(apiEmployees) ? apiEmployees : [];
     setEmployees(emps);
 
     const todayStr = new Date().toISOString().split('T')[0];
@@ -67,14 +69,28 @@ export const PayrollDashboard = () => {
     const activeCount = emps.filter(e => e.status === 'Active' || e.status === 'ACTIVE' || !e.status).length;
     const absentToday = Math.max(0, activeCount - presentToday);
 
-    const baseKPIs = payrollAnalyticsService.getKPIs(compId);
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const latestRunByEmp = new Map();
+    (Array.isArray(apiPayrollRuns) ? [...apiPayrollRuns] : [])
+      .filter(r => String(r.payrollMonth || '').startsWith(currentMonth) && r.status !== 'Rejected')
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+      .forEach(r => {
+        const key = String(r.employeeId || r.employeeNo || r.id);
+        if (!latestRunByEmp.has(key)) {
+          latestRunByEmp.set(key, Number(r.netSalary || 0));
+        }
+      });
+    const payrollThisMonth = Math.round(
+      Array.from(latestRunByEmp.values()).reduce((sum, val) => sum + val, 0) * 100
+    ) / 100;
+
     const stats = {
-      ...baseKPIs,
       totalEmployees: emps.length,
       activeEmployees: activeCount,
       presentToday,
       lateArrivals,
       absentToday,
+      payrollThisMonth,
     };
     setKpis(stats);
 
@@ -93,7 +109,7 @@ export const PayrollDashboard = () => {
 
   useEffect(() => {
     loadData();
-  }, [apiEmployees, apiClockLogs, companyId]);
+  }, [apiEmployees, apiClockLogs, apiPayrollRuns, companyId]);
 
   useEffect(() => {
     const handleCompanyChange = () => {
@@ -201,20 +217,31 @@ export const PayrollDashboard = () => {
     }
   };
 
-  // Submit Leave
-  const handleLeaveSubmit = (e) => {
+  // Submit Leave (real backend API)
+  const handleLeaveSubmit = async (e) => {
     e.preventDefault();
     if (!leaveForm.employeeId || !leaveForm.startDate || !leaveForm.endDate) {
       return alert('Please fill in all required fields');
     }
     try {
-      leaveService.create(leaveForm);
+      await createLeaveMutation({
+        employeeId: leaveForm.employeeId,
+        leaveType: leaveForm.leaveType,
+        startDate: leaveForm.startDate,
+        endDate: leaveForm.endDate,
+        reason: leaveForm.reason,
+      }).unwrap();
       setLeaveModal(false);
-      setLeaveForm({ employeeId: '', leaveType: 'Annual', startDate: '', endDate: '', reason: '' });
-      loadData();
+      setLeaveForm({
+        employeeId: '',
+        leaveType: 'Paid Leave',
+        startDate: new Date().toISOString().split('T')[0],
+        endDate: new Date().toISOString().split('T')[0],
+        reason: '',
+      });
       alert('Leave request submitted successfully.');
-    } catch (e) {
-      alert(e.message);
+    } catch (err) {
+      alert(err?.data?.message || err?.message || 'Could not submit leave request');
     }
   };
 
@@ -228,7 +255,7 @@ export const PayrollDashboard = () => {
         {/* Quick Actions Panel */}
         <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-card">
           <h4 className="font-bold text-slate-800 text-sm mb-4">Quick Management Actions</h4>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
             <button
               onClick={() => navigate('/payroll/employees', { state: { openAddModal: true } })}
               className="flex flex-col items-center justify-center p-4 rounded-2xl border border-slate-100 bg-slate-50/30 hover:bg-blue-50/50 hover:border-blue-100 text-slate-700 hover:text-blue-600 transition-all gap-2 cursor-pointer font-bold text-xs"
@@ -248,14 +275,7 @@ export const PayrollDashboard = () => {
               className="flex flex-col items-center justify-center p-4 rounded-2xl border border-slate-100 bg-slate-50/30 hover:bg-amber-50/50 hover:border-amber-100 text-slate-700 hover:text-amber-600 transition-all gap-2 cursor-pointer font-bold text-xs"
             >
               <FilePlus2 size={18} />
-              Submit Leave
-            </button>
-            <button
-              onClick={() => navigate('/payroll/leaves')}
-              className="flex flex-col items-center justify-center p-4 rounded-2xl border border-slate-100 bg-slate-50/30 hover:bg-indigo-50/50 hover:border-indigo-100 text-slate-700 hover:text-indigo-600 transition-all gap-2 cursor-pointer font-bold text-xs"
-            >
-              <CheckCircle size={18} />
-              Approve Leaves
+              Add Leave
             </button>
             <button
               onClick={() => navigate('/payroll/run')}
@@ -274,105 +294,48 @@ export const PayrollDashboard = () => {
           </div>
         </div>
 
-        {/* Dashboard Columns */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-
-          {/* Main Widgets Column */}
-          <div className="lg:col-span-2 flex flex-col gap-8">
-
-            {/* Attendance Corrections Widget (Workflow) */}
-            <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-card flex flex-col gap-6">
-              <div className="flex items-center justify-between border-b border-slate-50 pb-4">
-                <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                  <AlertCircle size={18} className="text-rose-500" />
-                  Attendance Correction Approvals
-                </h4>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wide bg-rose-50 text-rose-600 border border-rose-100 uppercase">
-                  {pendingCorrections.length} Correction Alerts
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-4 max-h-[300px] overflow-y-auto">
-                {pendingCorrections.length === 0 ? (
-                  <div className="p-8 text-center text-slate-400 text-xs flex flex-col items-center justify-center gap-1">
-                    <span className="text-lg">✓</span>
-                    <p className="font-semibold text-slate-500">All clock logs correct & resolved</p>
+        {/* Today's Attendance Logs */}
+        <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-card flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-slate-50 pb-4">
+              <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                <Clock size={18} className="text-emerald-500" />
+                Today&apos;s Attendance
+              </h4>
+              <button
+                onClick={() => navigate('/payroll/attendance')}
+                className="text-xs font-bold text-blue-600 hover:text-blue-700 bg-transparent border-none cursor-pointer"
+              >
+                View All →
+              </button>
+            </div>
+            {(() => {
+              const todayStr = new Date().toISOString().split('T')[0];
+              const todayLogs = (Array.isArray(apiClockLogs) ? apiClockLogs : []).filter(l => l.date === todayStr);
+              if (todayLogs.length === 0) {
+                return (
+                  <div className="p-8 text-center text-slate-400 text-xs">
+                    No attendance recorded today yet.
                   </div>
-                ) : (
-                  pendingCorrections.map((corr) => (
-                    <div
-                      key={corr.id}
-                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 rounded-2xl border border-slate-50 bg-slate-50/20 hover:bg-slate-50/50 transition-all gap-4"
-                    >
-                      <div className="flex flex-col gap-1 text-xs">
-                        <span className="font-bold text-slate-800">{corr.employeeName}</span>
-                        <span className="text-slate-400 font-mono">Date: {corr.date}</span>
-                        <div className="flex gap-4 text-slate-500 font-mono mt-1 bg-slate-100/50 px-2 py-1 rounded">
-                          <span>Req In: {new Date(corr.requestedClockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                          <span>Req Out: {corr.requestedClockOut ? new Date(corr.requestedClockOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}</span>
-                        </div>
-                        <span className="italic text-slate-500 mt-1">"Reason: {corr.reason}"</span>
+                );
+              }
+              return (
+                <div className="divide-y divide-slate-50">
+                  {todayLogs.map(log => (
+                    <div key={log.id} className="py-3 flex items-center justify-between text-xs">
+                      <div>
+                        <p className="font-bold text-slate-800">{log.employeeName || 'Staff Member'}</p>
+                        <p className="text-[11px] text-slate-400">{log.department || 'Staff'}</p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleApproveCorrection(corr.id)}
-                          className="px-3 py-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-all border border-emerald-100"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          onClick={() => handleRejectCorrection(corr.id)}
-                          className="px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-all border border-rose-100"
-                        >
-                          Reject
-                        </button>
+                      <div className="flex items-center gap-4 font-mono text-[11px] text-slate-600">
+                        <span>In: {log.clockIn ? new Date(log.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}</span>
+                        <span>Out: {log.clockOut ? new Date(log.clockOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">{log.status || 'Present'}</span>
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Reusable Leave Requests Widget */}
-            <PendingLeaveWidget
-              requests={pendingLeaves}
-              onApprove={handleApproveLeave}
-              onReject={handleRejectLeave}
-            />
-
-          </div>
-
-          {/* Side Column widgets */}
-          <div className="flex flex-col gap-8">
-
-            {/* Reusable Upcoming Payroll Widget */}
-            <UpcomingPayrollWidget employees={employees} settings={settings} />
-
-            {/* Timeline Mini Widget */}
-            <div className="bg-slate-900 text-white rounded-3xl p-6 shadow-card flex flex-col gap-6">
-              <h4 className="font-bold text-indigo-300 text-xs uppercase tracking-wider">Payroll Activity Logs</h4>
-              <div className="flex flex-col gap-4">
-                {timeline.length === 0 ? (
-                  <div className="text-center text-slate-500 text-xs p-6">
-                    No recent events logged
-                  </div>
-                ) : (
-                  timeline.map(evt => (
-                    <div key={evt.id} className="flex gap-3 text-xs leading-relaxed">
-                      <div className="w-1.5 h-1.5 rounded-full bg-indigo-400 mt-1.5 shrink-0" />
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-semibold text-slate-200">{evt.eventType}</span>
-                        <p className="text-slate-400 text-[11px] mt-0.5">{evt.description}</p>
-                        <span className="text-[10px] text-slate-500 mt-0.5">{new Date(evt.createdAt).toLocaleTimeString()}</span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-          </div>
-
+                  ))}
+                </div>
+              );
+            })()}
         </div>
 
       </div>
@@ -458,13 +421,10 @@ export const PayrollDashboard = () => {
                 className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs text-slate-700 outline-none focus:border-blue-300 font-medium"
                 required
               >
-                <option value="Annual">Annual</option>
-                <option value="Sick">Sick</option>
-                <option value="Emergency">Emergency</option>
-                <option value="Casual">Casual</option>
-                <option value="Maternity">Maternity</option>
-                <option value="Paternity">Paternity</option>
-                <option value="Unpaid">Unpaid</option>
+                <option value="Paid Leave">Paid Leave</option>
+                <option value="Unpaid Leave">Unpaid Leave</option>
+                <option value="Sick Leave">Sick Leave (Paid)</option>
+                <option value="Casual Leave">Casual Leave (Paid)</option>
               </select>
             </div>
 

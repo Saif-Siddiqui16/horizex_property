@@ -51,11 +51,14 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
     if (!mutex.isLocked()) {
       const release = await mutex.acquire();
       try {
-        const refreshResult = await baseQuery(
-          { url: '/auth/refresh', method: 'POST' },
-          api,
-          extraOptions
-        );
+        const tabRefreshToken = typeof window !== 'undefined' ? window.sessionStorage.getItem('refreshToken') : null;
+        const refreshResult = tabRefreshToken
+          ? await baseQuery(
+              { url: '/auth/refresh', method: 'POST', body: { refreshToken: tabRefreshToken } },
+              api,
+              extraOptions
+            )
+          : { error: { status: 401 } };
 
         if (refreshResult.data && refreshResult.data.data?.accessToken) {
           api.dispatch(tokenRefreshed({ accessToken: refreshResult.data.data.accessToken }));
@@ -81,6 +84,8 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
 export const masterApi = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
+  refetchOnMountOrArgChange: true,
+  keepUnusedDataFor: 0,
   tagTypes: [
     'Auth',
     'Profile',

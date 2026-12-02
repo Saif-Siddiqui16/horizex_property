@@ -41,11 +41,11 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
   const [paymentDate, setPaymentDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [successNotice, setSuccessNotice] = useState(null);
 
-  // Local storage key for persistent custom balances
-  const BALANCE_STORAGE_KEY = 'company_rent_collection_balances';
-
-  // Load Companies, Properties, Tenants, and Invoices
+  // Load Companies, Properties, Tenants, and Invoices strictly from PostgreSQL backend
   const loadAllData = async () => {
+    try {
+      localStorage.removeItem('company_rent_collection_balances');
+    } catch (e) {}
     try {
       setLoading(true);
       const [compRes, propRes, tenantRes, invRes] = await Promise.all([
@@ -64,11 +64,6 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
       setProperties(propList);
       setTenants(tenantList);
       setInvoices(invList);
-
-      // Default company
-      if (compList.length > 0) {
-        setSelectedCompanyId(prev => prev || compList[0].id);
-      }
     } catch (e) {
       console.error('Failed to load rent collection data', e);
     } finally {
@@ -82,29 +77,25 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
 
   // Get current active company object
   const activeCompany = useMemo(() => {
-    return companies.find(c => String(c.id) === String(selectedCompanyId)) || companies[0] || {
+    if (!selectedCompanyId) {
+      return {
+        id: '',
+        name: 'All Companies',
+        code: 'ALL',
+        bankName: '',
+        bankAccount: '',
+        ownerName: ''
+      };
+    }
+    return companies.find(c => String(c.id) === String(selectedCompanyId)) || {
       id: '',
       name: 'All Companies',
       code: 'ALL',
-      bankName: 'General Operating Account',
-      bankAccount: 'Operating Account',
-      ownerName: 'Owner User'
+      bankName: '',
+      bankAccount: '',
+      ownerName: ''
     };
   }, [companies, selectedCompanyId]);
-
-  // Saved balances dictionary from localStorage
-  const getStoredBalances = () => {
-    try {
-      const raw = localStorage.getItem(BALANCE_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
-    }
-  };
-
-  const saveStoredBalances = (balances) => {
-    localStorage.setItem(BALANCE_STORAGE_KEY, JSON.stringify(balances));
-  };
 
   // Buildings belonging to the selected company
   const companyBuildings = useMemo(() => {
@@ -116,14 +107,11 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
     return companyBuildings.map(b => String(b.id));
   }, [companyBuildings]);
 
-  // Combined Tenant List across all buildings of the selected company
+  // Combined Per-Invoice / Per-Month List across all buildings of the selected company (100% real DB data)
   const companyTenantsWithBalances = useMemo(() => {
-    const storedBalances = getStoredBalances();
-
-    // Filter tenants who belong to any building owned by this company
     const matchingTenants = tenants.filter(t => {
-      // Exclude secondary residents / occupants without their own primary lease or invoice
-      if (t.type === 'Resident' || t.type === 'RESIDENT' || t.parentId) {
+      const hasInvoices = invoices.some(i => String(i.tenantId) === String(t.id));
+      if ((t.type === 'Resident' || t.type === 'RESIDENT' || t.parentId) && !hasInvoices && !t.activeLeaseId) {
         return false;
       }
 
@@ -133,55 +121,75 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
       return companyBuildingIds.includes(tPropId);
     });
 
-    return matchingTenants.map(t => {
+    const formatInvoiceMonth = (dueDate) => {
+      if (!dueDate) return '-';
+      const d = new Date(dueDate);
+      if (Number.isNaN(d.getTime())) return String(dueDate);
+      return d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
+    };
+
+    const rows = [];
+    matchingTenants.forEach(t => {
       const prop = companyBuildings.find(b => String(b.id) === String(t.propertyId || t.unit?.propertyId || ''));
-      const fullAddress = prop 
+      const fullAddress = prop
         ? `${prop.address || prop.name}, ${t.unitNumber || 'Unit'}`
-        : `${t.propertyName || 'Building'}, ${t.unitNumber || 'Unit'}`;
+        : (t.propertyName ? `${t.propertyName}, ${t.unitNumber || 'Unit'}` : '-');
+      const fullName = t.name || `${t.firstName || ''} ${t.lastName || ''}`.trim() || 'Tenant';
+      const buildingName = prop ? prop.name : (t.propertyName || '-');
+      const buildingAddress = prop ? prop.address : '';
 
-      // Find matching invoices for this tenant
-      const matchingInvoices = invoices.filter(i => String(i.tenantId) === String(t.id));
-      const unpaidInvoices = matchingInvoices.filter(i => (i.status || '').toUpperCase() !== 'PAID');
-      const latestInvoice = matchingInvoices[matchingInvoices.length - 1];
+      const matchingInvoices = invoices
+        .filter(i => String(i.tenantId) === String(t.id))
+        .sort((a, b) => new Date(a.dueDate || 0) - new Date(b.dueDate || 0));
 
-      // Monthly rent defaults to active invoice amount (or lease/renewal rent)
-      let monthlyRent = parseFloat(t.rent || 0);
-      if (unpaidInvoices.length > 0 && (unpaidInvoices[0].amountDue || unpaidInvoices[0].amount)) {
-        monthlyRent = parseFloat(unpaidInvoices[0].amountDue || unpaidInvoices[0].amount);
-      } else if (latestInvoice && (latestInvoice.amountDue || latestInvoice.amount)) {
-        monthlyRent = parseFloat(latestInvoice.amountDue || latestInvoice.amount);
-      }
-      
-      // Calculate live current balance from database invoices
-      let currentBalance = 0;
-      if (unpaidInvoices.length > 0) {
-        currentBalance = unpaidInvoices.reduce((sum, inv) => {
+      if (matchingInvoices.length > 0) {
+        matchingInvoices.forEach(inv => {
+          const due = parseFloat(inv.amountDue ?? inv.amount ?? 0) || 0;
+          const paid = parseFloat(inv.amountPaid ?? 0) || 0;
           const bal = inv.outstandingBalance !== undefined
-            ? parseFloat(inv.outstandingBalance)
-            : (parseFloat(inv.amountDue || inv.amount || 0) - (parseFloat(inv.amountPaid) || 0));
-          return sum + Math.max(0, bal);
-        }, 0);
-      } else if (matchingInvoices.length > 0 && matchingInvoices.every(i => (i.status || '').toUpperCase() === 'PAID')) {
-        currentBalance = 0;
-      } else if (storedBalances[t.id] !== undefined) {
-        currentBalance = parseFloat(storedBalances[t.id]);
-      } else if (t.balanceDue !== undefined && t.balanceDue > 0) {
-        currentBalance = parseFloat(t.balanceDue);
-      } else if (t.activeLeaseId && monthlyRent > 0) {
-        currentBalance = monthlyRent;
-      }
+            ? Math.max(0, parseFloat(inv.outstandingBalance))
+            : Math.max(0, due - paid);
 
-      return {
-        ...t,
-        fullName: t.name || `${t.firstName || ''} ${t.lastName || ''}`.trim() || 'Tenant',
-        buildingName: prop ? prop.name : t.propertyName,
-        buildingAddress: prop ? prop.address : '',
-        fullAddress,
-        monthlyRent,
-        currentBalance: Math.max(0, currentBalance),
-        status: currentBalance <= 0 ? 'Paid' : currentBalance < monthlyRent ? 'Partial' : 'Unpaid'
-      };
+          rows.push({
+            ...t,
+            id: inv.id,
+            tenantId: t.id,
+            invoiceId: inv.id,
+            invoiceNumber: inv.invoiceNumber || '-',
+            monthLabel: formatInvoiceMonth(inv.dueDate),
+            dueDate: inv.dueDate || null,
+            fullName,
+            buildingName,
+            buildingAddress,
+            fullAddress,
+            monthlyRent: due,
+            paidAmount: paid,
+            currentBalance: bal,
+            status: bal <= 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Unpaid'
+          });
+        });
+      } else {
+        rows.push({
+          ...t,
+          id: `tenant-${t.id}`,
+          tenantId: t.id,
+          invoiceId: null,
+          invoiceNumber: '-',
+          monthLabel: '-',
+          dueDate: null,
+          fullName,
+          buildingName,
+          buildingAddress,
+          fullAddress,
+          monthlyRent: 0,
+          paidAmount: 0,
+          currentBalance: 0,
+          status: 'No Rent Due'
+        });
+      }
     });
+
+    return rows;
   }, [tenants, companyBuildingIds, companyBuildings, invoices, selectedCompanyId]);
 
   // Sort and filter the company tenants list
@@ -282,7 +290,7 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
     setPaymentEntries(newEntries);
   };
 
-  // Submit Rent Collection Batch
+  // Submit Rent Collection Batch (100% real PostgreSQL backend payments)
   const handleRecordPayments = async () => {
     const selectedIds = Object.keys(paymentEntries).filter(id => paymentEntries[id]?.checked);
     if (selectedIds.length === 0) {
@@ -290,43 +298,41 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
       return;
     }
 
-    const storedBalances = getStoredBalances();
     const recordedSummary = [];
 
-    for (const idStr of selectedIds) {
-      const id = idStr;
-      const entry = paymentEntries[id];
-      const tenant = companyTenantsWithBalances.find(t => String(t.id) === String(id));
-      if (!tenant) continue;
+    for (const rowId of selectedIds) {
+      const entry = paymentEntries[rowId];
+      const row = companyTenantsWithBalances.find(r => String(r.id) === String(rowId));
+      if (!row || !row.invoiceId) continue;
 
-      const amountPaid = parseFloat(entry.amountPaid) || 0;
-      const currentBalance = tenant.currentBalance;
-      const remainingBalance = Math.max(0, currentBalance - amountPaid);
+      const payAmt = parseFloat(entry.amountPaid) || 0;
+      if (payAmt <= 0) continue;
 
-      // Save updated remaining balance
-      storedBalances[id] = remainingBalance;
+      const payForThisInvoice = Math.min(payAmt, row.currentBalance);
+      if (payForThisInvoice <= 0) continue;
 
-      // Also record payment in backend payment service
-      const matchingInvoice = invoices.find(inv => String(inv.tenantId) === String(id) && (inv.status || '').toUpperCase() !== 'PAID');
-      if (matchingInvoice) {
-        try {
-          await api.post('/admin/payments', { invoiceId: matchingInvoice.id, amount: amountPaid, paymentMethod });
-        } catch (err) {
-          console.error('Payment post error for invoice:', matchingInvoice.id, err);
-        }
+      let postedAmount = 0;
+      try {
+        await api.post('/admin/payments', {
+          invoiceId: row.invoiceId,
+          amount: payForThisInvoice,
+          paymentMethod,
+        });
+        postedAmount = payForThisInvoice;
+      } catch (err) {
+        console.error('Payment post error for invoice:', row.invoiceId, err);
       }
 
+      const remainingBalance = Math.max(0, row.currentBalance - postedAmount);
+
       recordedSummary.push({
-        tenantName: tenant.fullName,
-        amountPaid,
+        tenantName: `${row.fullName} (${row.monthLabel})`,
+        amountPaid: postedAmount,
         remainingBalance,
-        unit: tenant.unitNumber,
-        building: tenant.buildingName
+        unit: row.unitNumber,
+        building: row.buildingName
       });
     }
-
-    // Persist new balances
-    saveStoredBalances(storedBalances);
 
     // Clear checked inputs
     setPaymentEntries({});
@@ -334,7 +340,7 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
     // Success notice
     setSuccessNotice({
       companyName: activeCompany.name,
-      bankAccount: activeCompany.bankAccount,
+      bankAccount: activeCompany.bankAccount || 'Operating Account',
       payments: recordedSummary,
       totalCollected: recordedSummary.reduce((sum, p) => sum + p.amountPaid, 0)
     });
@@ -342,26 +348,13 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
     if (onPaymentRecorded) {
       onPaymentRecorded();
     }
-    loadAllData();
+    await loadAllData();
   };
 
-  // Reset all balances back to defaults for testing/fresh cycle
-  const handleResetBalances = () => {
-    if (!window.confirm('Reset all tenant rent balances for this company back to full monthly rent?')) return;
-    const stored = getStoredBalances();
-    companyTenantsWithBalances.forEach(t => {
-      delete stored[t.id];
-    });
-    saveStoredBalances(stored);
-    setPaymentEntries({});
-    setSuccessNotice(null);
-    loadAllData();
-  };
-
-  // Summary stats for active company
+  // Summary stats for active company (100% real DB invoices)
   const totalMonthlyRent = companyTenantsWithBalances.reduce((sum, t) => sum + t.monthlyRent, 0);
   const totalCurrentBalance = companyTenantsWithBalances.reduce((sum, t) => sum + t.currentBalance, 0);
-  const totalCollectedSoFar = totalMonthlyRent - totalCurrentBalance;
+  const totalCollectedSoFar = companyTenantsWithBalances.reduce((sum, t) => sum + (t.paidAmount || 0), 0);
 
   // Selected totals
   const selectedEntries = Object.values(paymentEntries).filter(e => e.checked);
@@ -415,12 +408,12 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
 
             <Button
               variant="secondary"
-              onClick={handleResetBalances}
-              title="Reset tenant balances"
-              className="text-[10px] font-bold h-9.5 px-3 text-slate-400 hover:text-slate-600 mt-4.5"
+              onClick={loadAllData}
+              title="Refresh live balances"
+              className="text-[10px] font-bold h-9.5 px-3 text-slate-500 hover:text-slate-700 mt-4.5"
             >
               <RotateCcw size={13} className="mr-1" />
-              Reset Cycle
+              Refresh
             </Button>
           </div>
         </div>
@@ -436,11 +429,11 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
               <span className="text-[10px] font-black text-indigo-700 uppercase tracking-wider block">
                 Direct Deposit Bank Account
               </span>
-              <p className="text-xs font-black text-slate-800 tracking-tight truncate mt-0.5" title={activeCompany.bankAccount || 'TD Commercial #0144-8829-10'}>
-                {activeCompany.bankAccount || 'TD Commercial #0144-8829-10'}
+              <p className="text-xs font-black text-slate-800 tracking-tight truncate mt-0.5" title={activeCompany.bankAccount || 'Not Configured'}>
+                {activeCompany.bankAccount || 'Not Configured'}
               </p>
-              <span className="text-[10px] text-slate-500 font-medium block truncate mt-0.5" title={`Owner: ${activeCompany.ownerName || 'Owner User'}`}>
-                Owner: {activeCompany.ownerName || 'Owner User'}
+              <span className="text-[10px] text-slate-500 font-medium block truncate mt-0.5" title={`Owner: ${activeCompany.ownerName || '-'}`}>
+                Owner: {activeCompany.ownerName || '-'}
               </span>
             </div>
           </div>
@@ -599,14 +592,14 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
         <div className="p-4 bg-slate-50/70 border-b border-slate-200 flex justify-between items-center">
           <div>
             <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
-              Tenants in {activeCompany.name} (Across All Buildings)
+              {selectedCompanyId ? `Invoices in ${activeCompany.name} (Across All Buildings)` : 'Invoices Across All Companies'}
             </h4>
             <p className="text-[10px] text-slate-500 font-medium mt-0.5">
-              Check off names to collect rent. Enter a customized payment amount to leave remaining balances.
+              Each monthly invoice is listed separately. Check off unpaid/partial rows to collect rent.
             </p>
           </div>
           <span className="text-[11px] font-bold text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">
-            {filteredAndSortedTenants.length} Tenants Listed
+            {filteredAndSortedTenants.length} {filteredAndSortedTenants.length === 1 ? 'Entry' : 'Entries'} Listed
           </span>
         </div>
 
@@ -636,9 +629,11 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
                   <th className="py-3 px-4">Tenant Name</th>
                   <th className="py-3 px-4">Building & Address</th>
                   <th className="py-3 px-4">Unit</th>
-                  <th className="py-3 px-4 text-right">Monthly Rent</th>
-                  <th className="py-3 px-4 text-right">Current Balance</th>
-                  <th className="py-3 px-4 w-52">Amount Received ($)</th>
+                  <th className="py-3 px-4">Month / Invoice</th>
+                  <th className="py-3 px-4 text-right">Monthly / Invoice</th>
+                  <th className="py-3 px-4 text-right">Paid Amount</th>
+                  <th className="py-3 px-4 text-right">Outstanding</th>
+                  <th className="py-3 px-4 w-52">Pay Now ($)</th>
                   <th className="py-3 px-4 text-center">Status</th>
                 </tr>
               </thead>
@@ -658,24 +653,28 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
                         isChecked ? 'bg-indigo-50/30' : ''
                       }`}
                     >
-                      {/* Checkbox */}
+                      {/* Checkbox (only active when Outstanding > 0) */}
                       <td className="py-3 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleTenant(tenant)}
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all mx-auto ${
-                            isChecked
-                              ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200'
-                              : 'border-2 border-slate-300 hover:border-indigo-500 text-transparent bg-white'
-                          }`}
-                          aria-label={`Check off ${tenant.fullName}`}
-                        >
-                          {isChecked ? (
-                            <CheckSquare size={14} className="stroke-[2.5]" />
-                          ) : (
-                            <Square size={14} className="text-slate-300" />
-                          )}
-                        </button>
+                        {tenant.currentBalance > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleTenant(tenant)}
+                            className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all mx-auto ${
+                              isChecked
+                                ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200'
+                                : 'border-2 border-slate-300 hover:border-indigo-500 text-transparent bg-white'
+                            }`}
+                            aria-label={`Check off ${tenant.fullName}`}
+                          >
+                            {isChecked ? (
+                              <CheckSquare size={14} className="stroke-[2.5]" />
+                            ) : (
+                              <Square size={14} className="text-slate-300" />
+                            )}
+                          </button>
+                        ) : (
+                          <span className="text-slate-300 text-xs font-bold">—</span>
+                        )}
                       </td>
 
                       {/* Tenant Name */}
@@ -702,15 +701,32 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
 
                       {/* Unit Number */}
                       <td className="py-3 px-4 font-mono font-bold text-slate-700">
-                        {tenant.unitNumber}
+                        {tenant.unitNumber || '-'}
                       </td>
 
-                      {/* Monthly Rent */}
+                      {/* Month / Invoice */}
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-800 text-xs">
+                          {tenant.monthLabel || '-'}
+                        </div>
+                        {tenant.invoiceNumber && tenant.invoiceNumber !== '-' && (
+                          <div className="text-[10px] text-slate-400 font-mono truncate max-w-[140px]" title={tenant.invoiceNumber}>
+                            {tenant.invoiceNumber}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Monthly / Invoice Rent */}
                       <td className="py-3 px-4 text-right font-mono font-bold text-slate-700">
                         ${tenant.monthlyRent.toFixed(2)}
                       </td>
 
-                      {/* Current Balance */}
+                      {/* Paid Amount */}
+                      <td className="py-3 px-4 text-right font-mono font-bold text-emerald-600">
+                        ${(tenant.paidAmount || 0).toFixed(2)}
+                      </td>
+
+                      {/* Outstanding Balance */}
                       <td className="py-3 px-4 text-right">
                         <span className={`font-mono font-black ${
                           tenant.currentBalance > 0 
@@ -721,56 +737,73 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
                         </span>
                       </td>
 
-                      {/* Amount Received Input (Customizable) */}
+                      {/* Amount Received Input (Only shown when Outstanding > 0) */}
                       <td className="py-3 px-4">
-                        <div className="space-y-1">
-                          <div className="relative">
-                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">$</span>
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={entry !== undefined ? entry.amountPaid : (tenant.currentBalance > 0 ? tenant.currentBalance : tenant.monthlyRent)}
-                              onChange={(e) => handleAmountChange(tenant.id, e.target.value, tenant.currentBalance)}
-                              className={`w-full pl-6 pr-3 py-1.5 rounded-xl text-xs font-black font-mono outline-none transition-all ${
-                                isChecked 
-                                  ? 'bg-white border-2 border-indigo-500 text-slate-900 shadow-xs' 
-                                  : 'bg-slate-50 border border-slate-200 text-slate-700 hover:border-slate-300'
-                              }`}
-                              placeholder="0.00"
-                            />
+                        {tenant.currentBalance > 0 ? (
+                          <div className="space-y-1">
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">$</span>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max={tenant.currentBalance}
+                                value={entry !== undefined ? entry.amountPaid : tenant.currentBalance}
+                                onChange={(e) => handleAmountChange(tenant.id, e.target.value, tenant.currentBalance)}
+                                className={`w-full pl-6 pr-3 py-1.5 rounded-xl text-xs font-black font-mono outline-none transition-all ${
+                                  isChecked 
+                                    ? 'bg-white border-2 border-indigo-500 text-slate-900 shadow-xs' 
+                                    : 'bg-slate-50 border border-slate-200 text-slate-700 hover:border-slate-300'
+                                }`}
+                                placeholder="0.00"
+                              />
+                            </div>
+                            
+                            {/* Live Remaining Balance Helper */}
+                            {isChecked ? (
+                              <div className="text-[10px] font-bold">
+                                {calculatedRemaining === 0 ? (
+                                  <span className="text-emerald-600 flex items-center gap-0.5">
+                                    <CheckCircle size={10} /> Paid in full ($0 balance)
+                                  </span>
+                                ) : (
+                                  <span className="text-amber-600">
+                                    Remaining: <strong className="font-mono text-rose-600">${calculatedRemaining.toFixed(2)}</strong>
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-[10px] text-slate-400 font-medium">
+                                Check box to include in batch
+                              </div>
+                            )}
                           </div>
-                          
-                          {/* Live Remaining Balance Helper */}
-                          {isChecked ? (
-                            <div className="text-[10px] font-bold">
-                              {calculatedRemaining === 0 ? (
-                                <span className="text-emerald-600 flex items-center gap-0.5">
-                                  <CheckCircle size={10} /> Paid in full ($0 balance)
-                                </span>
-                              ) : (
-                                <span className="text-amber-600">
-                                  Remaining: <strong className="font-mono text-rose-600">${calculatedRemaining.toFixed(2)}</strong>
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="text-[10px] text-slate-400 font-medium">
-                              Check box to include in batch
-                            </div>
-                          )}
-                        </div>
+                        ) : (
+                          <div className="text-xs font-bold text-slate-400">
+                            {tenant.status === 'Paid' ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-600">
+                                <CheckCircle size={13} /> Settled
+                              </span>
+                            ) : (
+                              <span>—</span>
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       {/* Status */}
                       <td className="py-3 px-4 text-center">
-                        {tenant.currentBalance <= 0 ? (
+                        {tenant.monthlyRent <= 0 && tenant.currentBalance <= 0 && (tenant.paidAmount || 0) <= 0 ? (
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+                            No Rent Due
+                          </span>
+                        ) : tenant.currentBalance <= 0 ? (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
                             Paid
                           </span>
-                        ) : tenant.currentBalance < tenant.monthlyRent ? (
+                        ) : (tenant.paidAmount || 0) > 0 ? (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
-                            Partial (${tenant.currentBalance})
+                            Partial (${tenant.currentBalance.toFixed(2)} left)
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">

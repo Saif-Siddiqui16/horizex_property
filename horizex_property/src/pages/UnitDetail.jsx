@@ -159,7 +159,7 @@ const { id } = useParams();
                             </Card>
                             <Card className="p-3 flex flex-col gap-1">
                                 <div className="text-[10px] text-slate-500 uppercase font-bold">Status</div>
-                                <div className={`text-base font-bold ${unit.status === 'Occupied' ? 'text-green-600' : 'text-red-600'}`}>
+                                <div className={`text-base font-bold ${String(unit.status || '').toUpperCase() === 'OCCUPIED' ? 'text-green-600' : 'text-red-600'}`}>
                                     {unit.status || 'Vacant'}
                                 </div>
                             </Card>

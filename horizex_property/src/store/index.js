@@ -23,6 +23,16 @@ import './api/coworkersApi';
 import './api/tenantPortalApi';
 import './api/ownerPortalApi';
 
+const resetCacheOnAuthChangeMiddleware = (storeApi) => (next) => (action) => {
+  const result = next(action);
+  if (action?.type === 'auth/loggedOut' || action?.type === 'auth/setCredentials') {
+    setTimeout(() => {
+      storeApi.dispatch(masterApi.util.resetApiState());
+    }, 0);
+  }
+  return result;
+};
+
 export const store = configureStore({
   reducer: {
     auth: authReducer,
@@ -32,7 +42,7 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: false,
-    }).concat(masterApi.middleware),
+    }).concat(resetCacheOnAuthChangeMiddleware, masterApi.middleware),
 });
 
 setupListeners(store.dispatch);

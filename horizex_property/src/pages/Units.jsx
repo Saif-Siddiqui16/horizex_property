@@ -1265,6 +1265,12 @@ export const Units = () => {
 
                   const fData = new FormData(e.target);
                   const getVal = (n) => fData.get(n) || '';
+                  const rawPassword = String(getVal('password') || '');
+
+                  if (quickAddTenantType !== 'Company' && rawPassword.trim().length < 6) {
+                    setQuickAddErrors({ password: 'Password is required and must be at least 6 characters.' });
+                    return;
+                  }
 
                   const rawPhone = getVal('phone');
                   let cleanPhone = rawPhone.replace(/[\s-()]/g, '');
@@ -1277,6 +1283,7 @@ export const Units = () => {
                     type: quickAddTenantType,
                     email: getVal('email'),
                     phone: cleanPhone,
+                    ...(rawPassword ? { password: rawPassword } : {}),
                     companyName: quickAddTenantType === 'Company' ? getVal('companyName') : null,
                     parentId: quickAddTenantType === 'Resident' ? selectedParentId : null,
                     propertyId: formData.propertyId || null
@@ -1334,6 +1341,21 @@ export const Units = () => {
                         {quickAddErrors.phone && <p className="text-red-500 text-xs ml-1">{quickAddErrors.phone}</p>}
                       </div>
                     </div>
+
+                    {quickAddTenantType !== 'Company' && (
+                      <div className="flex flex-col gap-2">
+                        <label className="text-sm font-semibold text-slate-700 ml-1">Portal Password</label>
+                        <input
+                          name="password"
+                          type="password"
+                          required
+                          minLength={6}
+                          className="px-5 py-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 outline-none focus:bg-white focus:border-indigo-500 transition-all"
+                          placeholder="Min. 6 characters"
+                        />
+                        {quickAddErrors.password && <p className="text-red-500 text-xs ml-1">{quickAddErrors.password}</p>}
+                      </div>
+                    )}
 
                     {quickAddTenantType === 'Company' && (
                       <div className="flex flex-col gap-2 p-6 bg-purple-50 rounded-2xl border border-purple-100">

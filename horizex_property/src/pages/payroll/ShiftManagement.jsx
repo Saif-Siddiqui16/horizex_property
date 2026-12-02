@@ -12,13 +12,15 @@ import {
   useDeleteShiftMutation,
   useGetEmployeesQuery,
 } from '../../store';
+const EMPTY_ARRAY = [];
+
 export const ShiftManagement = () => {
   const [shifts, setShifts] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState(() => localStorage.getItem('global_selected_company_id') || localStorage.getItem('companyContext') || '');
   
-  const { data: rtkShifts = [], refetch: refetchShifts } = useGetShiftsQuery();
-  const { data: apiEmployees = [] } = useGetEmployeesQuery({ companyId: selectedCompanyId && selectedCompanyId !== 'all' ? selectedCompanyId : undefined });
+  const { data: rtkShifts = EMPTY_ARRAY, refetch: refetchShifts } = useGetShiftsQuery();
+  const { data: apiEmployees = EMPTY_ARRAY } = useGetEmployeesQuery({ companyId: selectedCompanyId && selectedCompanyId !== 'all' ? selectedCompanyId : undefined });
   const [createShiftMutation] = useCreateShiftMutation();
   const [updateShiftMutation] = useUpdateShiftMutation();
   const [deleteShiftMutation] = useDeleteShiftMutation();
@@ -87,14 +89,13 @@ export const ShiftManagement = () => {
     e.preventDefault();
     try {
       await createShiftMutation(form).unwrap();
+      setAddModal(false);
+      resetForm();
+      refetchShifts?.();
+      alert('New shift schedule created.');
     } catch (err) {
-      console.warn('Backend shift create fallback:', err);
+      alert(err?.data?.message || err?.message || 'Could not create shift');
     }
-    shiftService.create(form);
-    setAddModal(false);
-    resetForm();
-    loadData();
-    alert('New shift schedule created.');
   };
 
   const handleEditSubmit = async (e) => {
@@ -102,26 +103,24 @@ export const ShiftManagement = () => {
     if (!selectedShift) return;
     try {
       await updateShiftMutation({ id: selectedShift.id, ...form }).unwrap();
+      setEditModal(false);
+      setSelectedShift(null);
+      resetForm();
+      refetchShifts?.();
+      alert('Shift settings updated.');
     } catch (err) {
-      console.warn('Backend shift update fallback:', err);
+      alert(err?.data?.message || err?.message || 'Could not update shift');
     }
-    shiftService.update(selectedShift.id, form);
-    setEditModal(false);
-    setSelectedShift(null);
-    resetForm();
-    loadData();
-    alert('Shift settings updated.');
   };
 
   const handleDelete = async (sh) => {
     if (!window.confirm(`Are you sure you want to delete "${sh.name}" shift?`)) return;
     try {
       await deleteShiftMutation(sh.id).unwrap();
+      refetchShifts?.();
     } catch (err) {
-      console.warn('Backend shift delete fallback:', err);
+      alert(err?.data?.message || err?.message || 'Could not delete shift');
     }
-    shiftService.delete(sh.id);
-    loadData();
   };
 
   const openEdit = (sh) => {
@@ -201,7 +200,6 @@ export const ShiftManagement = () => {
           employees={employees}
           onEdit={canManage ? openEdit : null}
           onDelete={canManage ? handleDelete : null}
-          onRotate={() => setRotationModal(true)}
         />
 
       </div>
@@ -392,55 +390,6 @@ export const ShiftManagement = () => {
               Save Shift Profile
             </button>
           </form>
-        </div>
-      )}
-
-      {/* ROTATION SCHEME MODAL */}
-      {rotationModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full flex flex-col gap-4 shadow-float border border-slate-100 animate-zoom-in">
-            <div className="flex justify-between items-center border-b border-slate-50 pb-3">
-              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-                <Settings size={18} className="text-indigo-500" />
-                Configure Rotation Scheme
-              </h3>
-              <button onClick={() => setRotationModal(false)} className="text-slate-400 hover:text-slate-600 font-bold text-sm bg-transparent border-none">×</button>
-            </div>
-            
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Design automated scheduling shifts to rotate staff rosters. For example, transition staff from Morning to Evening cycles every 14 days.
-            </p>
-
-            <div className="flex flex-col gap-3 mt-2 text-xs">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Rotation Frequency</label>
-                <select className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-slate-700 font-medium">
-                  <option>Bi-Weekly (Every 14 Days)</option>
-                  <option>Monthly (Every 30 Days)</option>
-                  <option>Weekly (Every 7 Days)</option>
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Target Staff Group</label>
-                <select className="w-full bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-slate-700 font-medium">
-                  <option>Maintenance Technicians (Department 2)</option>
-                  <option>Operations staff (Department 1)</option>
-                  <option>All coworkers</option>
-                </select>
-              </div>
-            </div>
-
-            <button 
-              onClick={() => {
-                alert('Shift rotation cycle scheduled successfully.');
-                setRotationModal(false);
-              }}
-              className="w-full mt-4 py-2.5 text-xs font-bold text-white bg-zinc-900 hover:bg-zinc-800 rounded-xl border-none shadow-lg cursor-pointer"
-            >
-              Apply Scheme
-            </button>
-          </div>
         </div>
       )}
 

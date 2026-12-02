@@ -8,7 +8,7 @@ export const maintenanceCalendarService = {
     const requests = providedRequests || maintenanceService.getAll() || [];
     const requestEvts = requests.map(r => ({
       id: `mreq-${r.id}`,
-      title: `Repair ${r.id}: ${r.category || 'Repair'}`,
+      title: `Repair ${r.ticketNumber || r.displayId || String(r.id).slice(0, 8).toUpperCase()}: ${r.category || 'Repair'}`,
       description: r.description || '',
       category: 'Repairs',
       start: (r.createdAt || new Date().toISOString()).split('T')[0],
