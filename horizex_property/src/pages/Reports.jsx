@@ -49,6 +49,7 @@ import {
   RenewalWidget, LegalCasesWidget, AttendanceWidget, PayrollWidget, 
   VacancyWidget, ListingStatusWidget, UpcomingTasksWidget 
 } from '../components/reports/ExecutiveWidgets';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const Reports = () => {
   const dispatch = useDispatch();
@@ -777,14 +778,14 @@ export const Reports = () => {
 
   // Save active parameters to savedFilterService
   const handleSaveFilter = () => {
-    if (!filterName.trim()) return alert('Please enter a filter name.');
+    if (!filterName.trim()) return popupAlert('Please enter a filter name.');
     try {
       savedFilterService.save(filterName, selectedReport, reportFilters);
       setFilterName('');
       setSavedFilters(savedFilterService.getAll());
-      alert('Report filter template saved.');
+      popupAlert('Report filter template saved.');
     } catch (e) {
-      alert(e.message);
+      popupAlert(e.message);
     }
   };
 
@@ -794,12 +795,12 @@ export const Reports = () => {
       ...reportFilters,
       ...item.filters
     });
-    alert(`Loaded filter profile: ${item.name}`);
+    popupAlert(`Loaded filter profile: ${item.name}`);
   };
 
   // Save report builder query as custom layout template into PostgreSQL
   const handleSaveBuilderTemplate = async () => {
-    if (!newTemplateName.trim()) return alert('Please enter a template name.');
+    if (!newTemplateName.trim()) return popupAlert('Please enter a template name.');
     try {
       await saveReportTemplate({
         templateName: newTemplateName.trim(),
@@ -810,9 +811,9 @@ export const Reports = () => {
         sorting: builderSorting
       }).unwrap();
       setNewTemplateName('');
-      alert('Custom Report Template saved successfully in PostgreSQL database.');
+      popupAlert('Custom Report Template saved successfully in PostgreSQL database.');
     } catch (e) {
-      alert(e?.data?.message || e.message || 'Error saving template.');
+      popupAlert(e?.data?.message || e.message || 'Error saving template.');
     }
   };
 
@@ -826,11 +827,11 @@ export const Reports = () => {
 
   // Delete builder template from PostgreSQL
   const handleDeleteTemplate = async (id) => {
-    if (confirm('Are you sure you want to delete this template?')) {
+    if (await popupConfirm('Are you sure you want to delete this template?')) {
       try {
         await deleteReportTemplate(id).unwrap();
       } catch (e) {
-        alert(e?.data?.message || e.message || 'Error deleting template.');
+        popupAlert(e?.data?.message || e.message || 'Error deleting template.');
       }
     }
   };
@@ -844,7 +845,7 @@ export const Reports = () => {
     const filters = isBuilder ? { ...builderFilters, company: activeCompName, building: activeBldName } : { ...reportFilters, company: activeCompName, building: activeBldName };
 
     if (!data || data.length === 0) {
-      alert('No data available to export. Please generate a report first.');
+      popupAlert('No data available to export. Please generate a report first.');
       return;
     }
 
@@ -886,9 +887,9 @@ export const Reports = () => {
       setNewSchedule({ reportType: 'Outstanding Balance', recurrence: 'Weekly', recipients: '', format: 'PDF' });
       setScheduleModal(false);
       setSchedules(scheduledReportService.getAll());
-      alert('Report schedule configured.');
+      popupAlert('Report schedule configured.');
     } catch (err) {
-      alert(err.message);
+      popupAlert(err.message);
     }
   };
 
@@ -1537,7 +1538,7 @@ export const Reports = () => {
                 type="button" 
                 onClick={() => {
                   setDashLayout(dashboardLayoutService.resetLayout());
-                  alert('Layout order reset to enterprise defaults.');
+                  popupAlert('Layout order reset to enterprise defaults.');
                 }}
                 className="px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs cursor-pointer bg-white"
               >

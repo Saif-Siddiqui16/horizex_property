@@ -13,6 +13,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import api from '../../api/client';
+import { popupConfirm } from '../../utils/popup';
 
 // The exact 8 steps requested by the client in order
 export const TAL_OVERVIEW_STEPS = [
@@ -158,8 +159,8 @@ export const CaseOverviewSteps = ({
     }
   };
 
-  const handleResetSteps = () => {
-    if (!window.confirm('Reset all steps for this TAL Case?')) return;
+  const handleResetSteps = async () => {
+    if (!await popupConfirm('Reset all steps for this TAL Case?')) return;
     const storageKey = `tal_overview_steps_case_${activeCaseId}`;
     setCompletedSteps({});
     setCompletionTimestamps({});

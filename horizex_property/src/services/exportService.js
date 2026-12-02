@@ -1,9 +1,10 @@
 import reportService from './reportService';
+import { popupAlert } from '../utils/popup';
 
 export const exportService = {
   exportData(reportType, data, exportType, filters = {}) {
     if (!data || data.length === 0) {
-      alert('No data available to export. Please generate a report first.');
+      popupAlert('No data available to export. Please generate a report first.');
       return false;
     }
 
@@ -26,7 +27,7 @@ export const exportService = {
         window.print();
         break;
       default:
-        alert(`Unsupported export format: ${exportType}`);
+        popupAlert(`Unsupported export format: ${exportType}`);
         return false;
     }
     return true;
@@ -101,7 +102,7 @@ export const exportService = {
 
     const printWindow = window.open('', '_blank', 'width=1000,height=800');
     if (!printWindow) {
-      alert('Please allow pop-ups in your browser to print or save the PDF report.');
+      popupAlert('Please allow pop-ups in your browser to print or save the PDF report.');
       return;
     }
 

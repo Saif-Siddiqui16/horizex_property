@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import api from '../api/client';
 import { hasPermission } from '../utils/permissions';
 import { useGetPaymentsReceivedQuery } from '../store/api/accountingApi';
+import { popupAlert, popupPrompt } from '../utils/popup';
 
 const PaymentsReceived = () => {
   const [__forceUpdate, __setForceUpdate] = useState(0);
@@ -115,7 +116,7 @@ const PaymentsReceived = () => {
   const currentPayments = filteredPayments.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const handleRefund = async (payment) => {
-    const reason = window.prompt(`Enter reason for refunding ${payment.displayId || payment.id}:`, 'Security Deposit Refund');
+    const reason = await popupPrompt(`Enter reason for refunding ${payment.displayId || payment.id}:`, 'Security Deposit Refund');
     if (!reason) return;
 
     try {
@@ -128,11 +129,11 @@ const PaymentsReceived = () => {
         status: 'Completed',
         date: new Date()
       });
-      alert('Refund recorded successfully');
+      popupAlert('Refund recorded successfully');
       refetch();
     } catch (error) {
       console.error('Refund failed:', error);
-      alert('Failed to record refund');
+      popupAlert('Failed to record refund');
     }
   };
 
@@ -314,7 +315,7 @@ const PaymentsReceived = () => {
                       document.body.appendChild(link);
                       link.click();
                       link.remove();
-                    } catch (e) { alert('Download receipt feature is processing.'); }
+                    } catch (e) { popupAlert('Download receipt feature is processing.'); }
                   }}
                 >
                   Download Receipt

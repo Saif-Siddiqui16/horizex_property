@@ -19,6 +19,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight
 } from 'lucide-react';
+import { popupAlert } from '../../utils/popup';
 import { Button } from '../Button';
 import clsx from 'clsx';
 
@@ -87,7 +88,7 @@ export const BankReconciliationModal = ({
   const parseCSVContent = (text) => {
     const lines = text.split(/\r?\n/).filter(line => line.trim().length > 0);
     if (lines.length < 2) {
-      alert('CSV file must contain at least a header row and one transaction.');
+      popupAlert('CSV file must contain at least a header row and one transaction.');
       return;
     }
 
@@ -166,7 +167,7 @@ export const BankReconciliationModal = ({
     }
 
     if (parsedEntries.length === 0) {
-      alert('Could not parse any valid transactions from the uploaded file.');
+      popupAlert('Could not parse any valid transactions from the uploaded file.');
       return;
     }
 

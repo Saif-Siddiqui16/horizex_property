@@ -15,6 +15,7 @@ import { useSelector } from 'react-redux';
 import { Button } from '../components/Button';
 import { useGetTenantsQuery, useCreateVehicleMutation, useUpdateVehicleMutation } from '../store/api/tenantsApi';
 import clsx from 'clsx';
+import { popupAlert } from '../utils/popup';
 
 export const VehicleForm = ({ isOpen, onClose, editingVehicle, selectedBuildingId, effectiveCompanyId: propCompanyId }) => {
   const { t } = useTranslation();
@@ -150,10 +151,10 @@ export const VehicleForm = ({ isOpen, onClose, editingVehicle, selectedBuildingI
 
       if (editingVehicle) {
         await updateVehicle({ id: editingVehicle.id, ...payload }).unwrap();
-        alert('Vehicle updated successfully!');
+        popupAlert('Vehicle updated successfully!');
       } else {
         await createVehicle(payload).unwrap();
-        alert('Vehicle registered successfully!');
+        popupAlert('Vehicle registered successfully!');
       }
 
       onClose();

@@ -7,6 +7,7 @@ import {
   useDeleteLeaveMutation,
   useGetEmployeesQuery,
 } from '../../store';
+import { popupAlert, popupConfirm } from '../../utils/popup';
 
 const EMPTY_ARRAY = [];
 
@@ -71,7 +72,7 @@ export const LeaveManagement = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.employeeId) {
-      alert('Please select an employee.');
+      popupAlert('Please select an employee.');
       return;
     }
     try {
@@ -92,7 +93,7 @@ export const LeaveManagement = () => {
       });
       refetchLeaves?.();
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not create leave request.');
+      popupAlert(err?.data?.message || err?.message || 'Could not create leave request.');
     }
   };
 
@@ -101,17 +102,17 @@ export const LeaveManagement = () => {
       await updateLeaveStatusMutation({ id, status }).unwrap();
       refetchLeaves?.();
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not update leave status.');
+      popupAlert(err?.data?.message || err?.message || 'Could not update leave status.');
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this leave record?')) return;
+    if (!await popupConfirm('Delete this leave record?')) return;
     try {
       await deleteLeaveMutation(id).unwrap();
       refetchLeaves?.();
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not delete leave.');
+      popupAlert(err?.data?.message || err?.message || 'Could not delete leave.');
     }
   };
 

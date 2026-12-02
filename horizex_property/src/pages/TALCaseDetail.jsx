@@ -13,6 +13,7 @@ import { CaseTasks } from '../components/tal/CaseTasks';
 import { CaseHearingList } from '../components/tal/CaseHearingList';
 import { CaseOverviewSteps } from '../components/tal/CaseOverviewSteps';
 import api from '../api/client';
+import { popupAlert } from '../utils/popup';
 
 export const TALCaseDetail = () => {
 const { id } = useParams();
@@ -301,7 +302,7 @@ const { id } = useParams();
       loadCaseDetail();
       setShowStatusTransition(false);
     } catch (e) {
-      alert(e.message);
+      popupAlert(e.message);
     }
   };
 
@@ -356,7 +357,7 @@ const { id } = useParams();
       link.click();
       document.body.removeChild(link);
     } else {
-      alert(`Exporting case report as ${format}. (Simulated download complete)`);
+      popupAlert(`Exporting case report as ${format}. (Simulated download complete)`);
     }
   };
 
@@ -589,14 +590,14 @@ const { id } = useParams();
                 </Card>
                 
                 {/* Case Hearings Schedule */}
-                <CaseHearingList hearings={caseData.hearings} onAddHearing={canUpdateHearings ? handleAddHearing : () => alert('Unauthorized')} />
+                <CaseHearingList hearings={caseData.hearings} onAddHearing={canUpdateHearings ? handleAddHearing : () => popupAlert('Unauthorized')} />
                 
                 {/* Reusable Tasks Lists */}
                 <CaseTasks
                   tasks={caseData.tasks}
-                  onAddTask={canModify ? handleAddTask : () => alert('Unauthorized')}
-                  onCompleteTask={!isReadOnly ? handleCompleteTask : () => alert('Unauthorized')}
-                  onDeleteTask={canModify ? handleDeleteTask : () => alert('Unauthorized')}
+                  onAddTask={canModify ? handleAddTask : () => popupAlert('Unauthorized')}
+                  onCompleteTask={!isReadOnly ? handleCompleteTask : () => popupAlert('Unauthorized')}
+                  onDeleteTask={canModify ? handleDeleteTask : () => popupAlert('Unauthorized')}
                 />
 
                 {/* Audit Logs Table */}
@@ -637,10 +638,10 @@ const { id } = useParams();
               <div className="space-y-6">
                 <CaseDocuments
                   documents={caseData.documents}
-                  onUpload={!isReadOnly ? handleUploadDocument : () => alert('Unauthorized')}
-                  onDelete={canModify ? handleDeleteDocument : () => alert('Unauthorized')}
+                  onUpload={!isReadOnly ? handleUploadDocument : () => popupAlert('Unauthorized')}
+                  onDelete={canModify ? handleDeleteDocument : () => popupAlert('Unauthorized')}
                 />
-                <CaseNotes notes={caseData.notes} onAddNote={!isReadOnly ? handleAddNote : () => alert('Unauthorized')} />
+                <CaseNotes notes={caseData.notes} onAddNote={!isReadOnly ? handleAddNote : () => popupAlert('Unauthorized')} />
                 <LegalTimeline timeline={caseData.timeline} />
               </div>
 

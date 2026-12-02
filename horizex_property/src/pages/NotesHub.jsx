@@ -23,6 +23,7 @@ import { useGetLeasesQuery } from '../store/api/leasesApi';
 import { useGetInvoicesQuery, useGetPaymentsReceivedQuery } from '../store/api/accountingApi';
 import { useGetTalCasesQuery } from '../store/api/talCasesApi';
 import { NOTE_ENTITY_TYPES } from '../constants/notes';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const NotesHub = () => {
   const config = notesHubService.getConfig();
@@ -126,17 +127,17 @@ export const NotesHub = () => {
       }).unwrap();
     } catch (err) {
       console.error('Failed to toggle pin:', err);
-      alert('Error updating note: ' + (err?.data?.message || err?.error || err.message));
+      popupAlert('Error updating note: ' + (err?.data?.message || err?.error || err.message));
     }
   };
 
   const handleDeleteNote = async (noteId) => {
-    if (!window.confirm('Delete this note permanently?')) return;
+    if (!await popupConfirm('Delete this note permanently?')) return;
     try {
       await deleteNoteMutation(noteId).unwrap();
     } catch (err) {
       console.error('Failed to delete note:', err);
-      alert('Error deleting note: ' + (err?.data?.message || err?.error || err.message));
+      popupAlert('Error deleting note: ' + (err?.data?.message || err?.error || err.message));
     }
   };
 
@@ -604,7 +605,7 @@ export const NotesHub = () => {
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!form.title.trim()) {
-      alert('Please enter a note title');
+      popupAlert('Please enter a note title');
       return;
     }
 
@@ -672,7 +673,7 @@ export const NotesHub = () => {
         err?.error ||
         err?.message ||
         'Server se connect nahi ho pa raha hai. Kripya check karein ki Backend Server running hai.';
-      alert('Error saving note: ' + errorMsg);
+      popupAlert('Error saving note: ' + errorMsg);
     }
   };
 

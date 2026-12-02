@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   RefreshCw
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../../utils/popup';
 import clsx from 'clsx';
 import { 
   useGetTenantVehiclesQuery, 
@@ -38,12 +39,12 @@ export const TenantVehicles = () => {
 
   const vehicles = Array.isArray(rawVehicles) ? rawVehicles : [];
 
-  const handleInputChange = (e) => {
+  const handleInputChange = async (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleOpenModal = () => {
+  const handleOpenModal = async () => {
     setFormData({
       licensePlate: '',
       make: '',
@@ -91,7 +92,7 @@ export const TenantVehicles = () => {
   };
 
   const handleDelete = async (vehicleId, plate) => {
-    if (!window.confirm(`Are you sure you want to remove vehicle ${plate || ''}?`)) {
+    if (!await popupConfirm(`Are you sure you want to remove vehicle ${plate || ''}?`)) {
       return;
     }
 
@@ -100,7 +101,7 @@ export const TenantVehicles = () => {
       await deleteVehicle(vehicleId).unwrap();
     } catch (err) {
       console.error('Failed to delete vehicle:', err);
-      alert(err?.data?.message || 'Failed to remove vehicle record.');
+      popupAlert(err?.data?.message || 'Failed to remove vehicle record.');
     } finally {
       setDeletingId(null);
     }

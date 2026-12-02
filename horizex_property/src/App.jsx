@@ -1,5 +1,6 @@
 import React from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { GlobalPopup } from "./components/GlobalPopup";
 
 /* AUTH */
 import { Login } from "./pages/Login";
@@ -286,6 +287,7 @@ function App() {
           </Route>
         </Route>
       </Routes>
+      <GlobalPopup />
     </Router>
   );
 }

@@ -14,6 +14,7 @@ import {
     ChevronLeft,
     ChevronRight
 } from 'lucide-react';
+import { popupAlert } from '../../utils/popup';
 import { Button } from '../../components/Button';
 import api from '../../api/client';
 import { useGetOwnerReportsQuery } from '../../store';
@@ -150,7 +151,7 @@ export const OwnerReports = () => {
 
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
-            alert('Please allow popups to open and save the PDF report.');
+            popupAlert('Please allow popups to open and save the PDF report.');
             return;
         }
 
@@ -371,7 +372,7 @@ export const OwnerReports = () => {
                                                                 window.open(downloadUrl, '_blank');
                                                             } catch (e) {
                                                                 console.error(e);
-                                                                alert('Report download failed.');
+                                                                popupAlert('Report download failed.');
                                                             }
                                                         }}
                                                     >

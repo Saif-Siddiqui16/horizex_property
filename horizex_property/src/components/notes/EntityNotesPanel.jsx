@@ -15,6 +15,7 @@ import {
   StickyNote, Plus, Pin, Trash2, Lock, X,
   Search, Tag, AlertCircle, Eye, Edit2
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../../utils/popup';
 
 const PRIORITY_STYLES = {
   LOW:    'bg-slate-100 text-slate-600 border-slate-200',
@@ -209,12 +210,12 @@ export const EntityNotesPanel = ({ entityType, entityId, entityLabel = 'entity',
       load();
     } catch (err) {
       console.error('Failed to save note:', err);
-      alert(err.response?.data?.message || 'Failed to save note');
+      popupAlert(err.response?.data?.message || 'Failed to save note');
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this note?')) return;
+    if (!await popupConfirm('Delete this note?')) return;
     await api.delete(`/admin/notes/${id}`).catch(() => {});
     load();
   };

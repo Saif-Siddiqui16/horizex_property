@@ -7,6 +7,7 @@ import { ArrowLeft, Edit2, Loader2, FileText, Download, AlertCircle, ArrowRight 
 import api from '../api/client';
 import { EntityNotesPanel } from '../components/notes/EntityNotesPanel';
 import { formatDisplayDate } from '../utils/dateUtils';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const UnitDetail = () => {
 const { id } = useParams();
@@ -354,7 +355,7 @@ const { id } = useParams();
                                                     await api.put(`/api/admin/readiness/activate/${unit.id}`, { ready: e.target.checked });
                                                     fetchUnitDetails();
                                                     window.dispatchEvent(new Event('unitUpdated'));
-                                                } catch (err) { alert('Error activating unit'); }
+                                                } catch (err) { popupAlert('Error activating unit'); }
                                             }}
                                         />
                                     </div>
@@ -431,7 +432,7 @@ const { id } = useParams();
                                                                       fetchUnitDetails();
                                                                       window.dispatchEvent(new Event('unitUpdated'));
                                                                     })
-                                                                    .catch(err => alert('Error updating target date'));
+                                                                    .catch(err => popupAlert('Error updating target date'));
                                                                 }}
                                                             />
                                                         </div>
@@ -444,15 +445,15 @@ const { id } = useParams();
                                                             <span className="text-[9px] opacity-70 mt-1">{new Date(unit[`${step.key}_completed_date`]).toLocaleDateString()}</span>
                                                             {step.key === 'gc_delivered' && (
                                                                 <button 
-                                                                    onClick={() => {
-                                                                        const confirmed = window.confirm("Do you want to recalculate future target dates based on this completion?");
+                                                                    onClick={async () => {
+                                                                        const confirmed = await popupConfirm("Do you want to recalculate future target dates based on this completion?");
                                                                         if (confirmed) {
                                                                             api.put(`/api/admin/readiness/update-step/${unit.id}`, { stepKey: 'gc_delivered', completed: true, recalculate: true })
                                                                             .then(() => {
                                                                         fetchUnitDetails();
                                                                         window.dispatchEvent(new Event('unitUpdated'));
                                                                       })
-                                                                            .catch(err => alert(err.response?.data?.message || 'Error updating step'));
+                                                                            .catch(err => popupAlert(err.response?.data?.message || 'Error updating step'));
                                                                         }
                                                                     }}
                                                                     className="text-[9px] text-indigo-700 font-bold hover:underline mt-1"
@@ -466,14 +467,14 @@ const { id } = useParams();
                                                             variant={isOverdue ? "danger" : "secondary"} 
                                                             size="sm"
                                                             disabled={isLocked}
-                                                            onClick={() => {
-                                                                const recalculate = step.key === 'gc_delivered' && window.confirm("Recalculate future target dates based on today?");
+                                                            onClick={async () => {
+                                                                const recalculate = step.key === 'gc_delivered' && await popupConfirm("Recalculate future target dates based on today?");
                                                                 api.put(`/api/admin/readiness/update-step/${unit.id}`, { stepKey: step.key, completed: true, recalculate })
                                                                 .then(() => {
                                                                     fetchUnitDetails();
                                                                     window.dispatchEvent(new Event('unitUpdated'));
                                                                 })
-                                                                .catch(err => alert(err.response?.data?.message || 'Error updating step'));
+                                                                .catch(err => popupAlert(err.response?.data?.message || 'Error updating step'));
                                                             }}
                                                         >
                                                             {isLocked ? "Locked" : "Mark Done"}

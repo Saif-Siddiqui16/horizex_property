@@ -5,6 +5,7 @@ import api from '../api/client';
 import { hasPermission } from '../utils/permissions';
 import { formatNumericDate } from '../utils/dateUtils';
 import clsx from 'clsx';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const RentRoll = () => {
     if (!hasPermission('Rent Roll', 'view')) {
@@ -191,7 +192,7 @@ export const RentRoll = () => {
 
             setEditingId(null);
         } catch (e) {
-            alert('Failed to update potential rent');
+            popupAlert('Failed to update potential rent');
             console.error(e);
         } finally {
             setUpdatingRent(false);
@@ -199,7 +200,7 @@ export const RentRoll = () => {
     };
 
     const handleCancelReservation = async (id) => {
-        if (!window.confirm('Are you sure you want to cancel this reservation?')) return;
+        if (!await popupConfirm('Are you sure you want to cancel this reservation?')) return;
 
         try {
             const parts = id.split('-');
@@ -220,7 +221,7 @@ export const RentRoll = () => {
             fetchRentRoll();
         } catch (error) {
             console.error("Error cancelling reservation", error);
-            alert("Failed to cancel reservation");
+            popupAlert("Failed to cancel reservation");
         }
     };
 
@@ -624,7 +625,7 @@ const ReserveModal = ({ unit, onClose, onReserved }) => {
         } catch (err) {
             console.error(err);
             const errorMsg = err.response?.data?.message || 'Error creating reservation';
-            alert(errorMsg);
+            popupAlert(errorMsg);
         } finally {
             setLoading(false);
         }

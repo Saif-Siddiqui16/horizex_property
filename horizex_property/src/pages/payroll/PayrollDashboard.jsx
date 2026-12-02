@@ -13,6 +13,7 @@ import { PayrollKPICards } from '../../components/payroll/PayrollKPICards';
 import { PendingLeaveWidget } from '../../components/payroll/PendingLeaveWidget';
 import { UpcomingPayrollWidget } from '../../components/payroll/UpcomingPayrollWidget';
 import { useGetEmployeesQuery, useGetClockLogsQuery, useGetPayrollRunsQuery, useClockInMutation, useClockOutMutation, useCreateLeaveMutation } from '../../store';
+import { popupAlert, popupPrompt } from '../../utils/popup';
 
 const EMPTY_ARRAY = [];
 
@@ -143,28 +144,28 @@ export const PayrollDashboard = () => {
     try {
       attendanceService.approveCorrection(id);
       loadData();
-      alert('Correction request approved.');
+      popupAlert('Correction request approved.');
     } catch (e) {
-      alert(e.message);
+      popupAlert(e.message);
     }
   };
 
-  const handleRejectCorrection = (id) => {
-    const reason = window.prompt("Enter rejection reason:");
+  const handleRejectCorrection = async (id) => {
+    const reason = await popupPrompt("Enter rejection reason:");
     if (reason !== null) {
       try {
         attendanceService.rejectCorrection(id, reason);
         loadData();
-        alert('Correction request rejected.');
+        popupAlert('Correction request rejected.');
       } catch (e) {
-        alert(e.message);
+        popupAlert(e.message);
       }
     }
   };
 
   // Clock Actions
   const handleClockIn = async () => {
-    if (!selectedEmpClock) return alert('Select an employee first');
+    if (!selectedEmpClock) return popupAlert('Select an employee first');
     if (isClocking) return;
     setIsClocking(true);
     try {
@@ -186,12 +187,12 @@ export const PayrollDashboard = () => {
       }, 1500);
     } catch (e) {
       setIsClocking(false);
-      alert(e?.data?.message || e.message || 'Failed to clock in');
+      popupAlert(e?.data?.message || e.message || 'Failed to clock in');
     }
   };
 
   const handleClockOut = async () => {
-    if (!selectedEmpClock) return alert('Select an employee first');
+    if (!selectedEmpClock) return popupAlert('Select an employee first');
     if (isClocking) return;
     setIsClocking(true);
     try {
@@ -213,7 +214,7 @@ export const PayrollDashboard = () => {
       }, 1500);
     } catch (e) {
       setIsClocking(false);
-      alert(e?.data?.message || e.message || 'Failed to clock out');
+      popupAlert(e?.data?.message || e.message || 'Failed to clock out');
     }
   };
 
@@ -221,7 +222,7 @@ export const PayrollDashboard = () => {
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
     if (!leaveForm.employeeId || !leaveForm.startDate || !leaveForm.endDate) {
-      return alert('Please fill in all required fields');
+      return popupAlert('Please fill in all required fields');
     }
     try {
       await createLeaveMutation({
@@ -239,9 +240,9 @@ export const PayrollDashboard = () => {
         endDate: new Date().toISOString().split('T')[0],
         reason: '',
       });
-      alert('Leave request submitted successfully.');
+      popupAlert('Leave request submitted successfully.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not submit leave request');
+      popupAlert(err?.data?.message || err?.message || 'Could not submit leave request');
     }
   };
 

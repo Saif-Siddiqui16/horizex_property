@@ -18,6 +18,7 @@ import {
   History,
   ShieldCheck,
 } from 'lucide-react';
+import { popupConfirm } from '../utils/popup';
 import clsx from 'clsx';
 import {
   useGetBankAccountsQuery,
@@ -304,7 +305,7 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
   };
 
   const handleDeleteAccount = async (acc) => {
-    if (!window.confirm(`Archive bank account "${acc.accountName}"?`)) return;
+    if (!await popupConfirm(`Archive bank account "${acc.accountName}"?`)) return;
     try {
       await deleteBankAccount(acc.id).unwrap();
       if (selectedAccountId === acc.id) setSelectedAccountId('');

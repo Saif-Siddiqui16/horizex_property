@@ -3,6 +3,7 @@ import { CreditCard, Wallet, Banknote, CheckCircle, ArrowRight, ShieldCheck, X }
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/Button';
 import { useGetTenantInvoicesQuery, usePayTenantInvoiceMutation, useGetTenantLeaseQuery } from '../../store';
+import { popupAlert } from '../../utils/popup';
 
 export const TenantPayments = () => {
     const { data: rawInvoices = [], isLoading: isInvoicesLoading } = useGetTenantInvoicesQuery();
@@ -68,7 +69,7 @@ export const TenantPayments = () => {
             setShowSuccess(true);
         } catch (error) {
             console.error(error);
-            alert(error?.data?.message || 'Payment failed. Please try again.');
+            popupAlert(error?.data?.message || 'Payment failed. Please try again.');
         }
     };
 

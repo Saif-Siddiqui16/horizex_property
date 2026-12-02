@@ -24,6 +24,7 @@ import {
     History,
     Sparkles
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../utils/popup';
 import { Button } from '../components/Button';
 import clsx from 'clsx';
 const mockCompanies = [];
@@ -531,7 +532,7 @@ export const BankAccounts = () => {
         const currentCompanies = realCompanies.length > 0 ? realCompanies : companies;
         const matchedComp = currentCompanies.find(c => String(c.id) === selectedCompId);
         if (!selectedCompId || !matchedComp) {
-            alert('Please select a company.');
+            popupAlert('Please select a company.');
             return;
         }
         const targetCompanyName = matchedComp.name;
@@ -544,11 +545,11 @@ export const BankAccounts = () => {
         const targetCurrency = newAccountForm.currency || 'CAD';
 
         if (!targetBankName) {
-            alert('Bank name is required.');
+            popupAlert('Bank name is required.');
             return;
         }
         if (!targetAccountNumber || targetAccountNumber.length < 4) {
-            alert('Account number must be at least 4 digits.');
+            popupAlert('Account number must be at least 4 digits.');
             return;
         }
 
@@ -629,7 +630,7 @@ export const BankAccounts = () => {
         } catch (err) {
             console.error('Failed to create bank account:', err);
             const errMsg = err?.data?.message || err?.message || 'Failed to create bank account on server';
-            alert(`Error: ${errMsg}`);
+            popupAlert(`Error: ${errMsg}`);
         }
     };
 
@@ -707,7 +708,7 @@ export const BankAccounts = () => {
         const accToDelete = bankData.accounts.find(a => String(a.id) === String(accId));
         if (!accToDelete) return;
 
-        if (window.confirm(`Are you sure you want to remove "${accToDelete.accountName}"?`)) {
+        if (await popupConfirm(`Are you sure you want to remove "${accToDelete.accountName}"?`)) {
             try {
                 await deleteBankAccountApi(String(accId)).unwrap();
             } catch (err) {
@@ -737,7 +738,7 @@ export const BankAccounts = () => {
 
         const amt = parseFloat(billForm.amount);
         if (isNaN(amt) || amt <= 0) {
-            alert('Please enter a valid amount.');
+            popupAlert('Please enter a valid amount.');
             return;
         }
 
@@ -790,7 +791,7 @@ export const BankAccounts = () => {
 
         const amt = parseFloat(depositForm.amount);
         if (isNaN(amt) || amt <= 0) {
-            alert('Please enter a valid amount.');
+            popupAlert('Please enter a valid amount.');
             return;
         }
 

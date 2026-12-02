@@ -3,6 +3,7 @@ import { Files, Download, Eye, Upload, X, FileText, CheckCircle2 } from 'lucide-
 import { Button } from '../../components/Button';
 import { useGetTenantDocumentsQuery, useUploadTenantDocumentMutation } from '../../store';
 import api from '../../api/client';
+import { popupAlert } from '../../utils/popup';
 
 export const TenantDocuments = () => {
     const { data: rawDocs = [], isLoading } = useGetTenantDocumentsQuery();
@@ -25,7 +26,7 @@ export const TenantDocuments = () => {
         const form = e.target;
 
         if (!selectedFile) {
-            alert("Please select a file");
+            popupAlert("Please select a file");
             return;
         }
 
@@ -50,7 +51,7 @@ export const TenantDocuments = () => {
             form.reset();
         } catch (e) {
             console.error(e);
-            alert('Upload failed: ' + (e?.data?.message || e?.message || 'Please try again'));
+            popupAlert('Upload failed: ' + (e?.data?.message || e?.message || 'Please try again'));
         }
     };
 

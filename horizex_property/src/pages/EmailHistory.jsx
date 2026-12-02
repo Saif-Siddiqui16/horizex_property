@@ -4,6 +4,7 @@ import { Mail, Search, Filter, History, Paperclip, Eye, RotateCw, X, FileText, R
 import { format } from 'date-fns';
 
 import { hasPermission } from '../utils/permissions';
+import { popupConfirm } from '../utils/popup';
 
 const EmailHistory = () => {
     const [__forceUpdate, __setForceUpdate] = useState(0);
@@ -135,7 +136,7 @@ const EmailHistory = () => {
     };
 
     const handleResend = async (id) => {
-        if (!window.confirm('Are you sure you want to resend this exact email?')) return;
+        if (!await popupConfirm('Are you sure you want to resend this exact email?')) return;
         setActionLoading(true);
         try {
             await api.post(`/api/admin/email/history/${id}/resend`);

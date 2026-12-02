@@ -12,6 +12,7 @@ import { useGetClockLogsQuery } from '../../store';
 import { ShiftManagement } from './ShiftManagement';
 import { LeaveManagement } from './LeaveManagement';
 import { OvertimeTracking } from './OvertimeTracking';
+import { popupAlert } from '../../utils/popup';
 
 const EMPTY_ARRAY = [];
 
@@ -178,7 +179,7 @@ const [logs, setLogs] = useState([]);
     setOverrideModal(false);
     loadData();
     if (typeof refetchClockLogs === 'function') refetchClockLogs();
-    alert('Attendance details updated successfully.');
+    popupAlert('Attendance details updated successfully.');
   };
 
   const handleCorrectionOpen = (log) => {
@@ -197,7 +198,7 @@ const [logs, setLogs] = useState([]);
   const handleCorrectionSubmit = (e) => {
     e.preventDefault();
     if (!selectedLog) return;
-    if (!correctionForm.reason) return alert('Please input correction justification reason');
+    if (!correctionForm.reason) return popupAlert('Please input correction justification reason');
 
     const formatBack = (val) => val ? new Date(val).toISOString() : null;
 
@@ -212,7 +213,7 @@ const [logs, setLogs] = useState([]);
     setCorrectionModal(false);
     loadData();
     if (typeof refetchClockLogs === 'function') refetchClockLogs();
-    alert('Correction request submitted for approval.');
+    popupAlert('Correction request submitted for approval.');
   };
 
   const canManage = permissionService.canManageAttendance();

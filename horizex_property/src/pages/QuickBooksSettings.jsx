@@ -31,6 +31,7 @@ import {
   Settings,
   X,
 } from 'lucide-react';
+import { popupConfirm } from '../utils/popup';
 
 export const QuickBooksSettings = () => {
   const [__forceUpdate, __setForceUpdate] = useState(0);
@@ -165,7 +166,7 @@ export const QuickBooksSettings = () => {
   };
 
   const handleDisconnect = async () => {
-    if (!window.confirm('Are you sure you want to disconnect QuickBooks? Synced records will remain intact in both systems.')) {
+    if (!await popupConfirm('Are you sure you want to disconnect QuickBooks? Synced records will remain intact in both systems.')) {
       return;
     }
     setStatusMessage(null);

@@ -54,6 +54,7 @@ import {
   TenantMaintenanceCard,
   AssetHistoryCard
 } from '../components/maintenance/MaintenanceWidgets';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 import { hasPermission } from '../utils/permissions';
 import { Plus, X, Trash2 } from 'lucide-react';
@@ -637,7 +638,7 @@ export const Maintenance = () => {
 
   const handleClockSubmit = async (e) => {
     e.preventDefault();
-    if (!clockForm.name.trim()) return alert('Please enter technician name');
+    if (!clockForm.name.trim()) return popupAlert('Please enter technician name');
 
     const techPayload = {
       name: clockForm.name.trim(),
@@ -913,8 +914,8 @@ export const Maintenance = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm('Are you sure you want to delete this maintenance ticket?')) {
+                        onClick={async () => {
+                          if (await popupConfirm('Are you sure you want to delete this maintenance ticket?')) {
                             handleDeleteTicket(focusedRequest.id);
                           }
                         }}

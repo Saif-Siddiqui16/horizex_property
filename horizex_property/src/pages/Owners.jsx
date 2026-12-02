@@ -5,6 +5,7 @@ import { Plus, Search, User, Eye, EyeOff, Trash2, Pencil, Mail, Smartphone, Send
 import api from '../api/client';
 import { hasPermission } from '../utils/permissions';
 import { AccessControl } from '../components/AccessControl';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const Owners = () => {
     const [__forceUpdate, __setForceUpdate] = useState(0);
@@ -55,11 +56,11 @@ export const Owners = () => {
         const rawPassword = form.password?.value || '';
 
         if (!editingOwner && rawPassword.trim().length < 6) {
-            alert('Password is required and must be at least 6 characters.');
+            popupAlert('Password is required and must be at least 6 characters.');
             return;
         }
         if (editingOwner && rawPassword && rawPassword.trim().length < 6) {
-            alert('Password must be at least 6 characters.');
+            popupAlert('Password must be at least 6 characters.');
             return;
         }
 
@@ -75,10 +76,10 @@ export const Owners = () => {
         try {
             if (editingOwner) {
                 await api.put(`/api/admin/owners/${editingOwner.id}`, payload);
-                alert("Owner updated successfully!");
+                popupAlert("Owner updated successfully!");
             } else {
                 await api.post('/api/admin/owners', payload);
-                alert("Owner account created!");
+                popupAlert("Owner account created!");
             }
             fetchOwnersData();
             setShowModal(false);
@@ -86,7 +87,7 @@ export const Owners = () => {
             form.reset();
         } catch (e) {
             console.error(e);
-            alert(e.response?.data?.message || 'Error saving owner');
+            popupAlert(e.response?.data?.message || 'Error saving owner');
         }
     };
 
@@ -97,7 +98,7 @@ export const Owners = () => {
 
     const processInvite = async () => {
         if (!inviteMethods.email && !inviteMethods.sms) {
-            alert('Please select at least one delivery method');
+            popupAlert('Please select at least one delivery method');
             return;
         }
 
@@ -117,27 +118,27 @@ export const Owners = () => {
                 if (sms?.attempted) msg += `\nSMS: ${sms.success ? 'Sent' : 'Failed (' + (sms.error || 'Unknown error') + ')'}`;
             }
 
-            alert(msg);
+            popupAlert(msg);
             setShowInviteModal(false);
             setInvitingOwner(null);
             await fetchOwnersData();
         } catch (e) {
             console.error(e);
-            alert(e.response?.data?.message || 'Failed to send invite');
+            popupAlert(e.response?.data?.message || 'Failed to send invite');
         } finally {
             setIsSendingInvite(false);
         }
     };
 
     const deleteOwner = async (id) => {
-        if (!window.confirm('Are you sure? This will deactivate the owner account.')) return;
+        if (!await popupConfirm('Are you sure? This will deactivate the owner account.')) return;
         try {
             await api.delete(`/api/admin/owners/${id}`);
-            alert('Owner account removed successfully.');
+            popupAlert('Owner account removed successfully.');
             fetchOwnersData();
         } catch (e) {
             console.error(e);
-            alert(e.response?.data?.message || 'Error deleting owner');
+            popupAlert(e.response?.data?.message || 'Error deleting owner');
         }
     };
 

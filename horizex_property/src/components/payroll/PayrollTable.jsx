@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, FileText, CheckCircle2, AlertCircle, Upload, Paperclip, Check, MapPin, Printer } from 'lucide-react';
 import { hasPermission } from '../../utils/permissions';
 import payrollService from '../../services/payrollService';
+import { popupAlert, popupPrompt } from '../../utils/popup';
 
 export const PayrollTable = ({ records = [], onApprove, onReject, onPay, onViewPayslip, settings = {}, onUploadReceipt }) => {
   const [activeInvoice, setActiveInvoice] = useState(null);
@@ -39,15 +40,15 @@ export const PayrollTable = ({ records = [], onApprove, onReject, onPay, onViewP
 
   const handleReceiptSubmit = (e) => {
     e.preventDefault();
-    if (!receiptFile.trim()) return alert('Please enter a receipt filename or reference URL.');
+    if (!receiptFile.trim()) return popupAlert('Please enter a receipt filename or reference URL.');
     try {
       payrollService.uploadReceipt(activeReceiptRecord.id, receiptFile);
       setReceiptFile('');
       setActiveReceiptRecord(null);
       if (onUploadReceipt) onUploadReceipt();
-      alert('Receipt uploaded and attached successfully.');
+      popupAlert('Receipt uploaded and attached successfully.');
     } catch (err) {
-      alert(err.message);
+      popupAlert(err.message);
     }
   };
 
@@ -174,8 +175,8 @@ export const PayrollTable = ({ records = [], onApprove, onReject, onPay, onViewP
                               Approve
                             </button>
                             <button 
-                              onClick={() => {
-                                const reason = window.prompt("Enter rejection reason:");
+                              onClick={async () => {
+                                const reason = await popupPrompt("Enter rejection reason:");
                                 if (reason !== null) {
                                   onReject && onReject(rec.payrollNo, reason);
                                 }
@@ -318,7 +319,7 @@ export const PayrollTable = ({ records = [], onApprove, onReject, onPay, onViewP
               </button>
               <button 
                 onClick={() => {
-                  alert('Invoice dispatched to accounting workspace.');
+                  popupAlert('Invoice dispatched to accounting workspace.');
                   setActiveInvoice(null);
                 }}
                 className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl border-none shadow-md cursor-pointer"

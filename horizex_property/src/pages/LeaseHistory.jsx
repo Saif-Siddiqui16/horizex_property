@@ -12,6 +12,7 @@ import {
   useSendLeaseCredentialsMutation,
   useRenewLeaseMutation,
 } from '../store';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const LeaseHistory = () => {
     const navigate = useNavigate();
@@ -137,30 +138,30 @@ export const LeaseHistory = () => {
     const handleSendCredentials = async (leaseId) => {
         try {
             await sendLeaseCredentials(leaseId).unwrap();
-            alert('Credentials sent successfully!');
+            popupAlert('Credentials sent successfully!');
         } catch (error) {
             console.error(error);
             const errMsg = error?.data?.error?.message || error?.data?.message || 'Failed to send credentials';
-            alert(errMsg);
+            popupAlert(errMsg);
         }
     };
 
     /* DELETE */
     const handleDelete = async (id) => {
-        if (!window.confirm('Delete this lease?')) return;
+        if (!await popupConfirm('Delete this lease?')) return;
         try {
             await deleteLease(id).unwrap();
         } catch (error) {
             console.error(error);
             const errMsg = error?.data?.error?.message || error?.data?.message || 'Failed to delete lease';
-            alert(errMsg);
+            popupAlert(errMsg);
         }
     };
 
     /* SAVE EDIT */
     const handleEditSave = async (e) => {
         if (!editLease.tenantFirstName?.trim() || !editLease.tenantLastName?.trim()) {
-            alert('First Name and Last Name are required.');
+            popupAlert('First Name and Last Name are required.');
             return;
         }
 
@@ -178,7 +179,7 @@ export const LeaseHistory = () => {
         } catch (error) {
             console.error(error);
             const errMsg = error?.data?.error?.message || error?.data?.message || 'Failed to update lease';
-            alert(errMsg);
+            popupAlert(errMsg);
         }
     };
 
@@ -523,12 +524,12 @@ export const LeaseHistory = () => {
                                         proposedRent: parseFloat(renewalForm.proposedRent) || 0,
                                         proposedEndDate: renewalForm.proposedEndDate,
                                     }).unwrap();
-                                    alert('Renewal offer created successfully! View it in the Lease Renewals tab.');
+                                    popupAlert('Renewal offer created successfully! View it in the Lease Renewals tab.');
                                     setRenewingLease(null);
                                     navigate('/leases/renewals');
                                 } catch (err) {
                                     console.error(err);
-                                    alert(err?.data?.message || 'Failed to initiate renewal');
+                                    popupAlert(err?.data?.message || 'Failed to initiate renewal');
                                 }
                             }} className="space-y-4">
                                 {(() => {

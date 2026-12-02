@@ -6,6 +6,7 @@ import { Card } from '../components/Card';
 import { ArrowLeft, Clock, FileText, Send, Calendar, CheckCircle2, XCircle, AlertCircle, Plus, Trash2, Download } from 'lucide-react';
 import api from '../api/client';
 import { RENEWAL_STATUSES } from '../constants/renewals';
+import { popupAlert, popupConfirm } from '../utils/popup';
 export const RenewalDetail = () => {
 const { id } = useParams();
   const navigate = useNavigate();
@@ -73,7 +74,7 @@ const { id } = useParams();
   };
 
   const handleDeleteDoc = async (docId) => {
-    if (window.confirm('Delete this document?')) {
+    if (await popupConfirm('Delete this document?')) {
       try {
         await api.delete(`/admin/notes/${docId}`);
         fetchRenewalDetails();
@@ -85,20 +86,20 @@ const { id } = useParams();
 
   const handleDecision = async (decision) => {
     const label = decision === 'ACCEPTED' ? 'accept' : 'reject';
-    if (!window.confirm(`Are you sure you want to ${label} this lease renewal offer?`)) return;
+    if (!await popupConfirm(`Are you sure you want to ${label} this lease renewal offer?`)) return;
     try {
       setSubmittingDecision(true);
       await api.put(`/admin/leases/renewals/${id}`, { status: decision });
       setStatus(decision);
       await fetchRenewalDetails();
-      alert(
+      popupAlert(
         decision === 'ACCEPTED'
           ? 'Lease renewal accepted! Lease terms and Tenant Portal have been updated.'
           : 'Lease renewal rejected.'
       );
     } catch (e) {
       console.error(e);
-      alert(e.response?.data?.message || `Failed to ${label} renewal`);
+      popupAlert(e.response?.data?.message || `Failed to ${label} renewal`);
     } finally {
       setSubmittingDecision(false);
     }

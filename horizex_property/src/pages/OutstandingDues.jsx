@@ -3,6 +3,7 @@ import { Eye, CreditCard, X, Search, Filter } from 'lucide-react';
 import { Button } from '../components/Button';
 import api from '../api/client';
 import { hasPermission } from '../utils/permissions';
+import { popupAlert } from '../utils/popup';
 
 const OutstandingDues = () => {
   const [__forceUpdate, __setForceUpdate] = useState(0);
@@ -96,11 +97,11 @@ const OutstandingDues = () => {
     const payAmt = parseFloat(paymentForm.amount);
     const maxBalance = Number(selectedInvoice?.amount ?? selectedInvoice?.balanceRemaining ?? 0);
     if (!selectedInvoice || Number.isNaN(payAmt) || payAmt <= 0) {
-      alert('Please enter a valid payment amount greater than 0.');
+      popupAlert('Please enter a valid payment amount greater than 0.');
       return;
     }
     if (maxBalance > 0 && payAmt > maxBalance) {
-      alert(`Payment amount cannot exceed remaining balance ($${maxBalance.toLocaleString('en-CA')}).`);
+      popupAlert(`Payment amount cannot exceed remaining balance ($${maxBalance.toLocaleString('en-CA')}).`);
       return;
     }
 
@@ -110,7 +111,7 @@ const OutstandingDues = () => {
         amount: payAmt,
         paymentMethod: paymentForm.paymentMethod
       });
-      alert(payAmt < maxBalance ? `Partial payment of $${payAmt.toLocaleString('en-CA')} recorded successfully.` : 'Full payment recorded successfully.');
+      popupAlert(payAmt < maxBalance ? `Partial payment of $${payAmt.toLocaleString('en-CA')} recorded successfully.` : 'Full payment recorded successfully.');
       setShowPaymentModal(false);
       setSelectedInvoice(null);
       setPaymentForm({ amount: '', paymentMethod: 'Cash' });
@@ -118,7 +119,7 @@ const OutstandingDues = () => {
 
     } catch (error) {
       console.error('Error recording payment:', error);
-      alert(error?.response?.data?.message || 'Failed to record payment');
+      popupAlert(error?.response?.data?.message || 'Failed to record payment');
     }
   };
 

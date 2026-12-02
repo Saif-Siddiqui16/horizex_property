@@ -4,6 +4,7 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { useGetTenantInsuranceQuery, useUpdateTenantInsuranceMutation } from '../../store';
 import api from '../../api/client';
+import { popupAlert } from '../../utils/popup';
 
 export const TenantInsurance = () => {
     const { data: insurance, isLoading } = useGetTenantInsuranceQuery();
@@ -68,10 +69,10 @@ export const TenantInsurance = () => {
 
             setShowUploadModal(false);
             setSelectedFile(null);
-            alert('Policy document submitted successfully for verification!');
+            popupAlert('Policy document submitted successfully for verification!');
         } catch (error) {
             console.error(error);
-            alert('Upload failed: ' + (error?.data?.message || error?.message || 'Please try again'));
+            popupAlert('Upload failed: ' + (error?.data?.message || error?.message || 'Please try again'));
         }
     };
 

@@ -9,6 +9,7 @@ import { RenewalKPICards } from '../components/renewals/RenewalKPICards';
 import { RenewalCalendarWidget } from '../components/renewals/RenewalCalendarWidget';
 import { UpcomingRenewalsWidget } from '../components/renewals/UpcomingRenewalsWidget';
 import api from '../api/client';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const LeaseRenewals = () => {
   const navigate = useNavigate();
@@ -100,14 +101,14 @@ export const LeaseRenewals = () => {
   });
 
   const handleSendNotice = async (id) => {
-    if (window.confirm('Send Lease Renewal Notice to Tenant?')) {
+    if (await popupConfirm('Send Lease Renewal Notice to Tenant?')) {
       try {
         await api.post(`/admin/leases/renewals/${id}/notice`);
-        alert('Renewal notice sent successfully!');
+        popupAlert('Renewal notice sent successfully!');
         fetchRenewals();
       } catch (err) {
         console.error(err);
-        alert(err.response?.data?.message || 'Failed to send renewal notice');
+        popupAlert(err.response?.data?.message || 'Failed to send renewal notice');
       }
     }
   };

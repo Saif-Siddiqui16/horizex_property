@@ -18,6 +18,7 @@ import {
 } from '../store/api/maintenanceApi';
 import { useGetPropertiesQuery } from '../store/api/propertiesApi';
 import { useGetTenantsQuery } from '../store/api/tenantsApi';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 const getPriorityBadgeClass = (priority) => {
     const p = String(priority || '').toLowerCase();
@@ -398,7 +399,7 @@ export const Tickets = () => {
                 // Revert on failure
                 setTickets(prev => prev.map(t => t.id === id ? { ...t, status: ticket.status } : t));
                 setSelectedTicket(prev => prev ? { ...prev, status: ticket.status } : null);
-                alert('Failed to update status');
+                popupAlert('Failed to update status');
             }
         }
     };
@@ -441,7 +442,7 @@ export const Tickets = () => {
     };
 
     const handleDeleteTicket = async (dbId) => {
-        if (!window.confirm('Are you sure you want to delete this ticket?')) return;
+        if (!await popupConfirm('Are you sure you want to delete this ticket?')) return;
         setTickets(prev => prev.filter(t => t.dbId !== dbId && t.id !== dbId));
         setSuccessMessage('Ticket Deleted Successfully!');
         setTimeout(() => setSuccessMessage(''), 3000);
@@ -560,7 +561,7 @@ export const Tickets = () => {
             setTimeout(() => setSuccessMessage(''), 3000);
         } catch (e) {
             console.error('Error saving ticket:', e);
-            alert('Failed to save ticket: ' + (e?.data?.message || e.message || 'Unknown error'));
+            popupAlert('Failed to save ticket: ' + (e?.data?.message || e.message || 'Unknown error'));
         }
     };
 
@@ -577,7 +578,7 @@ export const Tickets = () => {
             setSuccessMessage('Work Completion Date Updated Successfully!');
             setTimeout(() => setSuccessMessage(''), 3000);
         } catch (e) {
-            alert('Failed to update completion date');
+            popupAlert('Failed to update completion date');
         }
     };
 
@@ -611,7 +612,7 @@ export const Tickets = () => {
             setTimeout(() => setSuccessMessage(''), 3500);
         } catch (e) {
             console.error('Error sending email notification:', e);
-            alert('Failed to send email notification');
+            popupAlert('Failed to send email notification');
         } finally {
             setSendingNotice(false);
         }

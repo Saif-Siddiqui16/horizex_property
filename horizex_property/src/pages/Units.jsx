@@ -18,6 +18,7 @@ import {
   User,
   Shield
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../utils/popup';
 import { hasPermission } from '../utils/permissions';
 import {
   useGetUnitsQuery,
@@ -1448,12 +1449,12 @@ const ManageTypesModal = ({ types, onClose }) => {
       setNewType({ typeName: '', fullUnitRate: '', singleBedroomRate: '' });
       setEditingId(null);
     } catch (error) {
-      alert(error?.data?.message || 'Error saving type');
+      popupAlert(error?.data?.message || 'Error saving type');
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this unit type?')) return;
+    if (!await popupConfirm('Are you sure you want to delete this unit type?')) return;
 
     try {
       await deleteUnitType(id).unwrap();
@@ -1462,7 +1463,7 @@ const ManageTypesModal = ({ types, onClose }) => {
         setEditingId(null);
       }
     } catch (error) {
-      alert(error?.data?.message || 'Error deleting type');
+      popupAlert(error?.data?.message || 'Error deleting type');
     }
   };
 

@@ -25,6 +25,7 @@ import { DashboardTasksWidget } from '../components/tal/DashboardTasksWidget';
 import { CaseOverviewSteps } from '../components/tal/CaseOverviewSteps';
 
 import api from '../api/client';
+import { popupAlert } from '../utils/popup';
 
 
 
@@ -341,7 +342,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
     } catch (e) {
 
-      alert(e.message);
+      popupAlert(e.message);
 
     }
 
@@ -355,7 +356,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
     if (!formSubject || !formLeaseId || !formLawyerId) {
 
-      alert('Please fill out Subject, Lease, and Lawyer details.');
+      popupAlert('Please fill out Subject, Lease, and Lawyer details.');
 
       return;
 
@@ -519,7 +520,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
     loadData();
 
-    alert(isDraft ? 'Case draft saved successfully.' : 'TAL Case filed successfully.');
+    popupAlert(isDraft ? 'Case draft saved successfully.' : 'TAL Case filed successfully.');
 
   };
 

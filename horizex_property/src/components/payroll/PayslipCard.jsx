@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Mail, CheckCircle, Printer, DollarSign, ArrowLeft } from 'lucide-react';
 import payrollService from '../../services/payrollService';
+import { popupPrompt } from '../../utils/popup';
 
 export const PayslipCard = ({ record = {}, onClose }) => {
   const [downloaded, setDownloaded] = useState(false);
@@ -14,9 +15,9 @@ export const PayslipCard = ({ record = {}, onClose }) => {
     setTimeout(() => setDownloaded(false), 3000);
   };
 
-  const handleEmail = () => {
+  const handleEmail = async () => {
     const defaultEmail = record.employeeEmail || 'employee@property.com';
-    const email = window.prompt("Confirm email to send payslip:", defaultEmail);
+    const email = await popupPrompt("Confirm email to send payslip:", defaultEmail);
     if (email) {
       payrollService.emailPayslip(record.id, email);
       setEmailed(true);

@@ -12,6 +12,7 @@ import {
 import { Button } from '../../components/Button';
 import api from '../../api/client';
 import { useGetOwnerFinancialsQuery } from '../../store';
+import { popupAlert } from '../../utils/popup';
 
 export const OwnerFinancials = () => {
     const { data: finData } = useGetOwnerFinancialsQuery(undefined, {
@@ -70,7 +71,7 @@ export const OwnerFinancials = () => {
             window.open(downloadUrl, '_blank');
         } catch (error) {
             console.error("Download failed:", error);
-            alert("Failed to download invoice. Please try again.");
+            popupAlert("Failed to download invoice. Please try again.");
         }
     };
 

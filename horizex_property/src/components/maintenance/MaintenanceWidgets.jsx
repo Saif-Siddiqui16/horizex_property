@@ -7,6 +7,7 @@ import {
   Thermometer, CheckCircle2, DollarSign, Plus, ArrowUpRight, ShieldCheck,
   ChevronLeft, ChevronRight, Info, FileText, Check, Activity
 } from 'lucide-react';
+import { popupConfirm } from '../../utils/popup';
 
 // ── 1. KPI WIDGETS & CARDS ───────────────────────────────────────────────
 export const MaintenanceKPICards = ({ stats = {} }) => {
@@ -128,9 +129,9 @@ export const MaintenanceRequestTable = ({ requests, onSelect, onStatusChange, on
                       {onDelete && (
                         <button
                           type="button"
-                          onClick={(e) => {
+                          onClick={async (e) => {
                             e.stopPropagation();
-                            if (window.confirm('Are you sure you want to delete this maintenance ticket?')) {
+                            if (await popupConfirm('Are you sure you want to delete this maintenance ticket?')) {
                               onDelete(req.id);
                             }
                           }}

@@ -12,6 +12,7 @@ import {
   useDeleteShiftMutation,
   useGetEmployeesQuery,
 } from '../../store';
+import { popupAlert, popupConfirm } from '../../utils/popup';
 const EMPTY_ARRAY = [];
 
 export const ShiftManagement = () => {
@@ -92,9 +93,9 @@ export const ShiftManagement = () => {
       setAddModal(false);
       resetForm();
       refetchShifts?.();
-      alert('New shift schedule created.');
+      popupAlert('New shift schedule created.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not create shift');
+      popupAlert(err?.data?.message || err?.message || 'Could not create shift');
     }
   };
 
@@ -107,19 +108,19 @@ export const ShiftManagement = () => {
       setSelectedShift(null);
       resetForm();
       refetchShifts?.();
-      alert('Shift settings updated.');
+      popupAlert('Shift settings updated.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not update shift');
+      popupAlert(err?.data?.message || err?.message || 'Could not update shift');
     }
   };
 
   const handleDelete = async (sh) => {
-    if (!window.confirm(`Are you sure you want to delete "${sh.name}" shift?`)) return;
+    if (!await popupConfirm(`Are you sure you want to delete "${sh.name}" shift?`)) return;
     try {
       await deleteShiftMutation(sh.id).unwrap();
       refetchShifts?.();
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not delete shift');
+      popupAlert(err?.data?.message || err?.message || 'Could not delete shift');
     }
   };
 

@@ -13,6 +13,7 @@ import { InvoiceTable } from '../components/collection/InvoiceTable';
 import { RecentPaymentsWidget } from '../components/collection/RecentPaymentsWidget';
 import { CompanyRentCollection } from '../components/collection/CompanyRentCollection';
 import api from '../api/client';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 const BILLING_MONTHS = [
   'November 2026',
@@ -414,7 +415,7 @@ export const RentCollection = ({ defaultTab = 'collection' }) => {
   };
 
   const handleDeleteInvoice = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this invoice?')) return;
+    if (!await popupConfirm('Are you sure you want to delete this invoice?')) return;
     await api.delete(`/admin/invoices/${id}`).catch(() => {});
     loadData();
   };
@@ -426,13 +427,13 @@ export const RentCollection = ({ defaultTab = 'collection' }) => {
 
   const handleEmail = async (id) => {
     await api.post(`/admin/invoices/${id}/email`).catch(() => {});
-    alert('Invoice email dispatched successfully to tenant.');
+    popupAlert('Invoice email dispatched successfully to tenant.');
     loadData();
   };
 
   const handleDownload = async (id) => {
     await api.post(`/admin/invoices/${id}/email`).catch(() => {});
-    alert('Invoice PDF generated successfully.');
+    popupAlert('Invoice PDF generated successfully.');
     loadData();
   };
 

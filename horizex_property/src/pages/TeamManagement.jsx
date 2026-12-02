@@ -26,6 +26,7 @@ import {   Users,
   Eye,
   EyeOff
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 const getModuleDisplayName = (name, t) => {
 const map = {
@@ -183,17 +184,17 @@ export const TeamManagement = () => {
     try {
       if (isEditing) {
         await updateCoworkerMutation({ id: selectedMember.id, ...formData }).unwrap();
-        alert('Member updated successfully');
+        popupAlert('Member updated successfully');
       } else {
         await createCoworkerMutation(formData).unwrap();
-        alert('Team member created with selected permissions');
+        popupAlert('Team member created with selected permissions');
       }
       notifyPermissionSync();
       setShowModal(false);
       resetForm();
     } catch (error) {
       console.error('Error saving coworker:', error);
-      alert(error.data?.message || error.message || 'Error saving member');
+      popupAlert(error.data?.message || error.message || 'Error saving member');
     }
   };
 
@@ -300,7 +301,7 @@ export const TeamManagement = () => {
         notifyPermissionSync();
     } catch (error) {
         console.error('Error updating permission:', error);
-        alert('Failed to update permission');
+        popupAlert('Failed to update permission');
         refetchCoworkers();
     }
   };
@@ -308,22 +309,22 @@ export const TeamManagement = () => {
   const sendInvitation = async (id, templateId = null) => {
     try {
       const res = await sendInviteMutation({ id, templateId }).unwrap();
-      alert(res.message || 'Invitation email sent successfully');
+      popupAlert(res.message || 'Invitation email sent successfully');
       setShowInviteModal(false);
     } catch (error) {
       console.error('Send invite error:', error);
-      alert(error.data?.message || 'Failed to send invitation');
+      popupAlert(error.data?.message || 'Failed to send invitation');
     }
   };
 
   const toggleStatus = async (member) => {
     try {
-      if (!member?.id) return alert('Member ID is missing');
+      if (!member?.id) return popupAlert('Member ID is missing');
       
       const res = await updateCoworkerMutation({ id: member.id, isActive: !member.isActive }).unwrap();
       const newState = res.isActive;
       
-      alert(`Member ${newState ? 'enabled' : 'disabled'} successfully`);
+      popupAlert(`Member ${newState ? 'enabled' : 'disabled'} successfully`);
       
       setCoworkers(prev => prev.map(c => c.id === member.id ? { ...c, isActive: newState } : c));
       if (selectedMember?.id === member.id) {
@@ -331,18 +332,18 @@ export const TeamManagement = () => {
       }
     } catch (error) {
       console.error('Toggle status error:', error);
-      alert('Failed to update status');
+      popupAlert('Failed to update status');
     }
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to permanently delete this team member? This cannot be undone.')) {
+    if (await popupConfirm('Are you sure you want to permanently delete this team member? This cannot be undone.')) {
         try {
             await deleteCoworkerMutation(id).unwrap();
-            alert('Member deleted permanently');
+            popupAlert('Member deleted permanently');
             setSelectedMember(null);
         } catch (error) {
-            alert('Failed to delete member');
+            popupAlert('Failed to delete member');
         }
     }
   };

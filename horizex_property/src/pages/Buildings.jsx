@@ -14,6 +14,7 @@ import {
   useGetBankAccountsQuery,
   useGetOwnersQuery,
 } from '../store';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const Buildings = () => {
   const [__forceUpdate, __setForceUpdate] = useState(0);
@@ -191,20 +192,20 @@ export const Buildings = () => {
     } catch (error) {
       console.error('Error adding building:', error);
       const errMsg = error?.data?.error?.message || error?.data?.message || error?.error || 'Error adding building';
-      alert(errMsg);
+      popupAlert(errMsg);
     }
   };
 
   // Delete building via RTK Query mutation
   const deleteBuilding = async (id) => {
-    if (window.confirm('Are you sure you want to delete this building?')) {
+    if (await popupConfirm('Are you sure you want to delete this building?')) {
       try {
         await deleteProperty(id).unwrap();
         window.dispatchEvent(new Event('buildingChanged'));
       } catch (error) {
         console.error('Error deleting building:', error);
         const errMsg = error?.data?.error?.message || error?.data?.message || error?.error || 'Error deleting building';
-        alert(errMsg);
+        popupAlert(errMsg);
       }
     }
   };
@@ -275,7 +276,7 @@ export const Buildings = () => {
     } catch (error) {
       console.error('Error updating building:', error);
       const errMsg = error?.data?.error?.message || error?.data?.message || error?.error || 'Error updating building';
-      alert(errMsg);
+      popupAlert(errMsg);
     }
   };
 

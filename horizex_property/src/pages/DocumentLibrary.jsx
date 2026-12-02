@@ -24,6 +24,7 @@ import {
     Eye,
     Printer
 } from "lucide-react";
+import { popupAlert, popupConfirm } from '../utils/popup';
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import api from "../api/client";
@@ -105,12 +106,12 @@ export const DocumentLibrary = () => {
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this document? This action cannot be undone.")) return;
+        if (!await popupConfirm("Are you sure you want to delete this document? This action cannot be undone.")) return;
         try {
             await api.delete(`/api/admin/documents/${id}`);
             fetchDocuments();
         } catch (error) {
-            alert("Delete failed");
+            popupAlert("Delete failed");
         }
     };
 
@@ -135,7 +136,7 @@ export const DocumentLibrary = () => {
         e.preventDefault();
         
         if (isEditing) return handleUpdate(e);
-        if (!uploadFile) return alert("Please select a file");
+        if (!uploadFile) return popupAlert("Please select a file");
 
         try {
             setUploading(true);
@@ -169,14 +170,14 @@ export const DocumentLibrary = () => {
 
             await api.post("/api/admin/documents/upload", payload);
 
-            alert("Document uploaded successfully");
+            popupAlert("Document uploaded successfully");
             setShowUploadModal(false);
             resetUploadForm();
             fetchDocuments();
         } catch (error) {
             console.error(error);
             const errMsg = error?.response?.data?.message || error?.message || 'Upload failed';
-            alert(`Upload failed: ${errMsg}`);
+            popupAlert(`Upload failed: ${errMsg}`);
         } finally {
             setUploading(false);
         }
@@ -193,13 +194,13 @@ export const DocumentLibrary = () => {
                 links: selectedLinks.map(l => ({ entityType: l.entityType, entityId: l.entityId }))
             });
 
-            alert("Document updated successfully");
+            popupAlert("Document updated successfully");
             setShowUploadModal(false);
             resetUploadForm();
             fetchDocuments();
         } catch (error) {
             console.error(error);
-            alert("Update failed");
+            popupAlert("Update failed");
         } finally {
             setUploading(false);
         }

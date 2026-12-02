@@ -10,6 +10,7 @@ import {
   useGetLeasesQuery,
   useCreateLeaseMutation,
 } from '../store';
+import { popupAlert } from '../utils/popup';
 
 export const LeaseForm = () => {
   const navigate = useNavigate();
@@ -216,7 +217,7 @@ export const LeaseForm = () => {
 
   const handleSave = async () => {
     if (!form.unitId || !form.tenantId || !form.startDate || !form.endDate) {
-      alert('Please fill all required fields (Unit, Tenant, Start Date, End Date)');
+      popupAlert('Please fill all required fields (Unit, Tenant, Start Date, End Date)');
       return;
     }
 
@@ -236,7 +237,7 @@ export const LeaseForm = () => {
       };
 
       await createLease(payload).unwrap();
-      alert('Lease created successfully.');
+      popupAlert('Lease created successfully.');
       navigate('/leases');
     } catch (error) {
       console.error('Failed to create lease', error);
@@ -246,7 +247,7 @@ export const LeaseForm = () => {
         || error.response?.data?.message 
         || error?.message 
         || 'Error creating lease';
-      alert(errMsg);
+      popupAlert(errMsg);
     }
   };
 

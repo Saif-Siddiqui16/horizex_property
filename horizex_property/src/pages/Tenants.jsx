@@ -14,6 +14,7 @@ import {
   useCreateTicketMutation,
   useCreateLeaseMutation,
 } from '../store';
+import { popupAlert, popupConfirm } from '../utils/popup';
 import { useParams, useNavigate } from 'react-router-dom';
 
 import { Button } from '../components/Button';
@@ -323,7 +324,7 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
     const phoneRegex = /^\+1\d{10}$/;
 
     if (!phoneRegex.test(cleanPhone)) {
-      alert("Invalid Phone Number.\n\nPlease enter a valid Canadian/US number.\nExample: 514-321-6767 or +15143216767");
+      popupAlert("Invalid Phone Number.\n\nPlease enter a valid Canadian/US number.\nExample: 514-321-6767 or +15143216767");
       return;
     }
 
@@ -387,14 +388,14 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
       const resData = res?.data || res;
       if (resData?.smsResult) {
         if (resData.smsResult.skipped) {
-          alert(tenantType === 'Resident' ? 'Resident added successfully!' : 'Tenant added successfully!');
+          popupAlert(tenantType === 'Resident' ? 'Resident added successfully!' : 'Tenant added successfully!');
         } else if (resData.smsResult.success) {
-          alert("Tenant added successfully! \nSMS Credentials sent.");
+          popupAlert("Tenant added successfully! \nSMS Credentials sent.");
         } else {
-          alert(`Tenant added, BUT SMS Failed. \nError: ${resData.smsResult.error || "Unknown Error"}`);
+          popupAlert(`Tenant added, BUT SMS Failed. \nError: ${resData.smsResult.error || "Unknown Error"}`);
         }
       } else if (!editingTenant) {
-        alert(tenantType === 'Resident' ? 'Resident added successfully!' : 'Tenant added successfully!');
+        popupAlert(tenantType === 'Resident' ? 'Resident added successfully!' : 'Tenant added successfully!');
       }
 
       setShowModal(false);
@@ -408,7 +409,7 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
       if (serverError && Object.keys(serverError).length > 0) {
         setErrors(serverError);
       } else {
-        alert(serverMessage || (editingTenant ? 'Failed to update tenant' : 'Failed to create tenant'));
+        popupAlert(serverMessage || (editingTenant ? 'Failed to update tenant' : 'Failed to create tenant'));
       }
     } finally {
       setSaving(false);
@@ -429,11 +430,11 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
 
   /* 🗑 DELETE TENANT */
   const deleteTenant = async (id) => {
-    if (window.confirm('Are you sure you want to delete this tenant?')) {
+    if (await popupConfirm('Are you sure you want to delete this tenant?')) {
       try {
         await deleteTenantMutation(id).unwrap();
       } catch (e) {
-        alert(e?.data?.message || e?.response?.data?.message || 'Failed to delete tenant');
+        popupAlert(e?.data?.message || e?.response?.data?.message || 'Failed to delete tenant');
       }
     }
   };
@@ -458,7 +459,7 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
 
   const processInvite = async () => {
     if (!inviteMethods.email && !inviteMethods.sms) {
-      alert('Please select at least one delivery method');
+      popupAlert('Please select at least one delivery method');
       return;
     }
 
@@ -478,12 +479,12 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
         if (sms?.attempted) msg += `\nSMS: ${sms.success ? 'Sent' : 'Failed (' + (sms.error || 'Unknown error') + ')'}`;
       }
 
-      alert(msg);
+      popupAlert(msg);
       setShowInviteModal(false);
       setInvitingTenant(null);
     } catch (e) {
       console.error(e);
-      alert(e?.data?.message || e?.response?.data?.message || 'Failed to send invite');
+      popupAlert(e?.data?.message || e?.response?.data?.message || 'Failed to send invite');
     } finally {
       setIsSendingInvite(false);
     }
@@ -1688,14 +1689,14 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
   }, [viewingDoc]);
 
 
-  const deleteDoc = (id) => {
-    if (confirm('Are you sure you want to delete this document?')) {
+  const deleteDoc = async (id) => {
+    if (await popupConfirm('Are you sure you want to delete this document?')) {
       setDocuments(documents.filter(d => d.id !== id));
     }
   };
 
-  const deletePolicy = (id) => {
-    if (confirm('Are you sure you want to delete this insurance policy?')) {
+  const deletePolicy = async (id) => {
+    if (await popupConfirm('Are you sure you want to delete this insurance policy?')) {
       setPolicies(policies.filter(p => p.id !== id));
     }
   };
@@ -1790,7 +1791,7 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
       setShowAddTicket(false);
     } catch (e) {
       console.error("Failed to save ticket", e);
-      alert("Error creating ticket");
+      popupAlert("Error creating ticket");
     }
   };
 
@@ -1810,7 +1811,7 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
       };
 
       await createLeaseMutation(payload).unwrap();
-      alert('Lease added successfully');
+      popupAlert('Lease added successfully');
       setShowAddLease(false);
       fetchTenantData();
     } catch (e) {
@@ -1821,19 +1822,19 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
         || e?.response?.data?.message 
         || e?.message 
         || "Error saving lease";
-      alert(errMsg);
+      popupAlert(errMsg);
     }
   };
 
   const handleActivateLease = async (leaseId) => {
-    if (window.confirm('Are you sure you want to activate this lease?')) {
+    if (await popupConfirm('Are you sure you want to activate this lease?')) {
       try {
         await api.post(`/api/admin/leases/${leaseId}/activate`);
-        alert('Lease activated successfully');
+        popupAlert('Lease activated successfully');
         fetchTenantData();
       } catch (e) {
         console.error(e);
-        alert('Failed to activate lease');
+        popupAlert('Failed to activate lease');
       }
     }
   };
@@ -1848,12 +1849,12 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
       await api.put(`/api/admin/leases/${editingLeaseRent.id}`, {
         monthlyRent: rentInput
       });
-      alert('Rent updated successfully');
+      popupAlert('Rent updated successfully');
       setShowRentModal(false);
       fetchTenantData();
     } catch (e) {
       console.error(e);
-      alert('Failed to update rent');
+      popupAlert('Failed to update rent');
     }
   };
 
@@ -2145,7 +2146,7 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
                                     document.body.appendChild(link);
                                     link.click();
                                     link.remove();
-                                  } catch (e) { alert('Download failed'); }
+                                  } catch (e) { popupAlert('Download failed'); }
                                 }}
                                 className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
                                 title="Download Lease PDF"
@@ -2585,7 +2586,7 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
                       onClick={async () => {
                         try {
                           const documentId = viewingPolicy.uploadedDocumentId;
-                          if (!documentId) return alert('No document record found for this policy');
+                          if (!documentId) return popupAlert('No document record found for this policy');
 
                            const endpoint = `/api/admin/documents/${documentId}/download?disposition=attachment`;
                            const res = await api.get(endpoint, { responseType: 'blob' });
@@ -2596,7 +2597,7 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
                           document.body.appendChild(link);
                           link.click();
                           link.remove();
-                        } catch (e) { alert('Download failed'); }
+                        } catch (e) { popupAlert('Download failed'); }
                       }}
                       className="text-indigo-600 hover:text-indigo-800 transition-all"
                     >
@@ -2697,7 +2698,7 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
                           link.click();
                           link.remove();
                           window.URL.revokeObjectURL(url);
-                        } catch (e) { alert('Download failed'); }
+                        } catch (e) { popupAlert('Download failed'); }
                       }}
                     >
                       <Download size={16} />

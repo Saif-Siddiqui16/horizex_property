@@ -5,6 +5,7 @@ import api from '../api/client';
 import { Mail, Edit2, Trash2, Plus, X, Search, FileText, Paperclip, Check, Eye } from 'lucide-react';
 
 import { hasPermission } from '../utils/permissions';
+import { popupConfirm } from '../utils/popup';
 
 const EmailTemplates = () => {
 const [__forceUpdate, __setForceUpdate] = useState(0);
@@ -142,7 +143,7 @@ const [__forceUpdate, __setForceUpdate] = useState(0);
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this template?')) return;
+        if (!await popupConfirm('Are you sure you want to delete this template?')) return;
         try {
             await api.delete(`/api/admin/email/templates/${id}`);
             fetchTemplates();

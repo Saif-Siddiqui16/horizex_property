@@ -26,6 +26,7 @@ import {
     ExternalLink,
     Trash2
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../utils/popup';
 import { Button } from '../components/Button';
 import api from '../api/client';
 import clsx from 'clsx';
@@ -146,7 +147,7 @@ export const RentalApplications = () => {
 
     // Delete application
     const handleDeleteApp = async (appId, appName) => {
-        if (window.confirm(`Are you sure you want to delete the rental application for ${appName}?`)) {
+        if (await popupConfirm(`Are you sure you want to delete the rental application for ${appName}?`)) {
             setApplications(prev => prev.filter(a => a.id !== appId));
             try {
                 await api.delete(`/api/admin/rental-applications/${appId}`);
@@ -179,7 +180,7 @@ export const RentalApplications = () => {
     const handleCreateNewApp = (e) => {
         e.preventDefault();
         if (!newAppForm.applicantName || !newAppForm.unitAddress) {
-            alert('Please provide applicant name and unit address.');
+            popupAlert('Please provide applicant name and unit address.');
             return;
         }
 

@@ -18,6 +18,7 @@ import {
   ArrowRight,
   TrendingDown
 } from 'lucide-react';
+import { popupAlert } from '../../utils/popup';
 import api from '../../api/client';
 
 
@@ -275,7 +276,7 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
     // Otherwise select only active unpaid/partial tenants
     const unpaidTenants = filteredAndSortedTenants.filter(t => t.currentBalance > 0);
     if (unpaidTenants.length === 0) {
-      alert('All tenants are already paid in full ($0 balance).');
+      popupAlert('All tenants are already paid in full ($0 balance).');
       return;
     }
 
@@ -294,7 +295,7 @@ export const CompanyRentCollection = ({ onPaymentRecorded = null }) => {
   const handleRecordPayments = async () => {
     const selectedIds = Object.keys(paymentEntries).filter(id => paymentEntries[id]?.checked);
     if (selectedIds.length === 0) {
-      alert('Please check off at least one tenant to record rent payment.');
+      popupAlert('Please check off at least one tenant to record rent payment.');
       return;
     }
 

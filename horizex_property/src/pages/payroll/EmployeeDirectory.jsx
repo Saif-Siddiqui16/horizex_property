@@ -15,6 +15,7 @@ import {
 import departmentService from '../../services/departmentService';
 import permissionService from '../../services/permissionService';
 import { EmployeeTable } from '../../components/payroll/EmployeeTable';
+import { popupAlert, popupConfirm } from '../../utils/popup';
 
 const EMPTY_ARRAY = [];
 
@@ -166,9 +167,9 @@ export const EmployeeDirectory = () => {
       refetchEmployees();
       setAddModal(false);
       resetForm();
-      alert('Employee created successfully.');
+      popupAlert('Employee created successfully.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Failed to create employee');
+      popupAlert(err?.data?.message || err?.message || 'Failed to create employee');
     }
   };
 
@@ -195,19 +196,19 @@ export const EmployeeDirectory = () => {
       setEditModal(false);
       setSelectedEmp(null);
       resetForm();
-      alert('Employee details updated.');
+      popupAlert('Employee details updated.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Failed to update employee');
+      popupAlert(err?.data?.message || err?.message || 'Failed to update employee');
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to remove this employee?')) return;
+    if (!await popupConfirm('Are you sure you want to remove this employee?')) return;
     try {
       await deleteEmployeeMutation(id).unwrap();
       refetchEmployees();
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Failed to delete employee');
+      popupAlert(err?.data?.message || err?.message || 'Failed to delete employee');
     }
   };
 
@@ -219,9 +220,9 @@ export const EmployeeDirectory = () => {
       refetchEmployees();
       setShiftModal(false);
       setSelectedEmp(null);
-      alert('Shift schedule updated.');
+      popupAlert('Shift schedule updated.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Failed to update shift');
+      popupAlert(err?.data?.message || err?.message || 'Failed to update shift');
     }
   };
 
@@ -233,9 +234,9 @@ export const EmployeeDirectory = () => {
       refetchEmployees();
       setSalaryModal(false);
       setSelectedEmp(null);
-      alert('Salary structure updated.');
+      popupAlert('Salary structure updated.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Failed to update salary');
+      popupAlert(err?.data?.message || err?.message || 'Failed to update salary');
     }
   };
 

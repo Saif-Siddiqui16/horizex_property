@@ -3,6 +3,7 @@ import { Download, Eye, FileText, CheckCircle2, Clock, X, RefreshCw } from 'luci
 import { Button } from '../../components/Button';
 import { useGetTenantInvoicesQuery } from '../../store';
 import api from '../../api/client';
+import { popupAlert } from '../../utils/popup';
 
 export const TenantInvoices = () => {
     const { data: rawInvoices = [], isLoading, isFetching, refetch } = useGetTenantInvoicesQuery();
@@ -24,7 +25,7 @@ export const TenantInvoices = () => {
             link.click();
             link.remove();
         } catch (e) {
-            alert('Download failed');
+            popupAlert('Download failed');
         }
     };
 

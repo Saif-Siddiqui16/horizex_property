@@ -20,6 +20,7 @@ import {
   X,
   StickyNote,
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 import {
   useGetNoteByIdQuery,
@@ -184,7 +185,7 @@ export const NoteDetail = () => {
       }).unwrap();
     } catch (err) {
       console.error('Failed to toggle pin:', err);
-      alert('Error updating note pin status: ' + (err?.data?.message || err.message));
+      popupAlert('Error updating note pin status: ' + (err?.data?.message || err.message));
     }
   };
 
@@ -204,7 +205,7 @@ export const NoteDetail = () => {
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editForm.title.trim()) {
-      alert('Please enter a note title');
+      popupAlert('Please enter a note title');
       return;
     }
     try {
@@ -215,18 +216,18 @@ export const NoteDetail = () => {
       setShowEditModal(false);
     } catch (err) {
       console.error('Failed to update note:', err);
-      alert('Error updating note: ' + (err?.data?.message || err.message));
+      popupAlert('Error updating note: ' + (err?.data?.message || err.message));
     }
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Delete this note permanently?')) return;
+    if (!await popupConfirm('Delete this note permanently?')) return;
     try {
       await deleteNoteMutation(id).unwrap();
       navigate('/notes-hub');
     } catch (err) {
       console.error('Failed to delete note:', err);
-      alert('Error deleting note: ' + (err?.data?.message || err.message));
+      popupAlert('Error deleting note: ' + (err?.data?.message || err.message));
     }
   };
 

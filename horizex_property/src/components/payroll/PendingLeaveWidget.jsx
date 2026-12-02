@@ -1,5 +1,6 @@
 import React from 'react';
 import { Calendar, Check, X, FileText } from 'lucide-react';
+import { popupPrompt } from '../../utils/popup';
 
 export const PendingLeaveWidget = ({ requests = [], onApprove, onReject }) => {
   return (
@@ -40,8 +41,8 @@ export const PendingLeaveWidget = ({ requests = [], onApprove, onReject }) => {
                   <Check size={14} />
                 </button>
                 <button 
-                  onClick={() => {
-                    const reason = window.prompt("Enter rejection reason:");
+                  onClick={async () => {
+                    const reason = await popupPrompt("Enter rejection reason:");
                     if (reason !== null) {
                       onReject && onReject(req.id, reason);
                     }

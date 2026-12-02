@@ -18,6 +18,7 @@ import {
   Eye, 
   Phone 
 } from 'lucide-react';
+import { popupAlert, popupConfirm } from '../utils/popup';
 import { VehicleForm } from './VehicleForm';
 import { hasPermission } from '../utils/permissions';
 import { useGetVehiclesQuery, useDeleteVehicleMutation } from '../store/api/tenantsApi';
@@ -103,12 +104,12 @@ export const Vehicles = () => {
   }, [rawVehicles, statusFilter]);
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to remove this vehicle record?')) {
+    if (await popupConfirm('Are you sure you want to remove this vehicle record?')) {
       try {
         await deleteVehicle(id).unwrap();
-        alert('Vehicle record removed successfully!');
+        popupAlert('Vehicle record removed successfully!');
       } catch (e) {
-        alert(e?.data?.message || 'Failed to delete vehicle');
+        popupAlert(e?.data?.message || 'Failed to delete vehicle');
       }
     }
   };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Wrench, Plus, X, CheckCircle2, Clock, MessageSquare, AlertCircle } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { useGetTenantTicketsQuery, useCreateTenantTicketMutation } from '../../store';
+import { popupAlert } from '../../utils/popup';
 
 export const TenantTickets = () => {
     const { data: rawTickets = [], isLoading } = useGetTenantTicketsQuery();
@@ -88,10 +89,10 @@ export const TenantTickets = () => {
             }).unwrap();
             setShowNew(false);
             form.reset();
-            alert('Support ticket created successfully!');
+            popupAlert('Support ticket created successfully!');
         } catch (e) {
             console.error('Ticket Error:', e);
-            alert('Failed to create ticket: ' + (e?.data?.message || e?.message || 'Please try again'));
+            popupAlert('Failed to create ticket: ' + (e?.data?.message || e?.message || 'Please try again'));
         }
     };
 

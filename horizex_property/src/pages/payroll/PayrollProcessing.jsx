@@ -12,6 +12,7 @@ import {
   useRejectPayrollMutation,
   useMarkPaidPayrollMutation,
 } from '../../store/api/payrollApi';
+import { popupAlert } from '../../utils/popup';
 
 export const PayrollProcessing = () => {
   const [records, setRecords] = useState([]);
@@ -110,9 +111,9 @@ export const PayrollProcessing = () => {
 
       setRunModal(false);
       await refetch?.();
-      alert('Payroll run generated successfully.');
+      popupAlert('Payroll run generated successfully.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Could not generate payroll');
+      popupAlert(err?.data?.message || err?.message || 'Could not generate payroll');
     }
   };
 
@@ -120,9 +121,9 @@ export const PayrollProcessing = () => {
     try {
       await approvePayrollApi({ id: payrollNo, level: currentLevel }).unwrap();
       await refetch?.();
-      alert('Payroll run approved.');
+      popupAlert('Payroll run approved.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Approval failed');
+      popupAlert(err?.data?.message || err?.message || 'Approval failed');
     }
   };
 
@@ -130,9 +131,9 @@ export const PayrollProcessing = () => {
     try {
       await rejectPayrollApi({ id: payrollNo, reason }).unwrap();
       await refetch?.();
-      alert('Payroll run rejected.');
+      popupAlert('Payroll run rejected.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Rejection failed');
+      popupAlert(err?.data?.message || err?.message || 'Rejection failed');
     }
   };
 
@@ -140,16 +141,16 @@ export const PayrollProcessing = () => {
     try {
       await markPaidPayrollApi(payrollNo).unwrap();
       await refetch?.();
-      alert('Payroll run marked as paid.');
+      popupAlert('Payroll run marked as paid.');
     } catch (err) {
-      alert(err?.data?.message || err?.message || 'Payment failed');
+      popupAlert(err?.data?.message || err?.message || 'Payment failed');
     }
   };
 
   const handleSettingsUpdate = (fields) => {
     payrollSettingsService.updateSettings(fields);
     setSettings(payrollSettingsService.getSettings());
-    alert('Payroll settings updated successfully.');
+    popupAlert('Payroll settings updated successfully.');
   };
 
   const canManage = permissionService.canManagePayroll();

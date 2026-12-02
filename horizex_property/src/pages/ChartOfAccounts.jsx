@@ -13,6 +13,7 @@ import {
   FiArrowDownLeft,
   FiRefreshCw
 } from 'react-icons/fi';
+import { popupAlert, popupConfirm } from '../utils/popup';
 import {
   useGetBankAccountsQuery,
   useCreateBankAccountMutation,
@@ -162,7 +163,7 @@ export const ChartOfAccounts = () => {
 
   const handleSave = async () => {
     if (!form.name || form.balance === undefined || form.balance === '') {
-      alert('Please fill Account Name and Balance');
+      popupAlert('Please fill Account Name and Balance');
       return;
     }
 
@@ -198,17 +199,17 @@ export const ChartOfAccounts = () => {
     } catch (e) {
       console.error('Error saving account:', e);
       const errMsg = e?.data?.message || e?.message || 'Error saving account';
-      alert(`Error saving account: ${errMsg}`);
+      popupAlert(`Error saving account: ${errMsg}`);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this account?')) return;
+    if (!await popupConfirm('Are you sure you want to delete this account?')) return;
     try {
       await deleteAccountApi(String(id)).unwrap();
     } catch (e) {
       console.error('Error deleting account:', e);
-      alert('Error deleting account');
+      popupAlert('Error deleting account');
     }
   };
 
@@ -332,7 +333,7 @@ export const ChartOfAccounts = () => {
   // ==========================================
   const handleDownloadCSV = () => {
     if (!reportAccount || filteredTransactions.length === 0) {
-      alert('No transactions available to download.');
+      popupAlert('No transactions available to download.');
       return;
     }
 
@@ -391,7 +392,7 @@ export const ChartOfAccounts = () => {
 
     const printWindow = window.open('', '_blank', 'width=950,height=750');
     if (!printWindow) {
-      alert('Please allow pop-ups to print the statement.');
+      popupAlert('Please allow pop-ups to print the statement.');
       return;
     }
 

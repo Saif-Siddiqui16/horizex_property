@@ -14,6 +14,7 @@ import {
     CheckCircle2,
     ShieldCheck
 } from 'lucide-react';
+import { popupAlert } from '../../utils/popup';
 import { Button } from '../../components/Button';
 
 const ICON_MAP = {
@@ -107,7 +108,7 @@ export const TenantReports = () => {
 
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
-            alert('Please allow popups to open and save the PDF report.');
+            popupAlert('Please allow popups to open and save the PDF report.');
             return;
         }
 

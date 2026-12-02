@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Card } from '../Card';
 import { File, Upload, Trash2, Eye, Download, FileText, Image, Gavel, Scale, Paperclip, Mail, Smartphone, MessageSquare, Video, ClipboardList } from 'lucide-react';
 import { TAL_DOCUMENT_TYPES } from '../../constants/talCases';
+import { popupAlert } from '../../utils/popup';
 
 export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
   const [docName, setDocName] = useState('');
@@ -125,14 +126,14 @@ export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
 
                 <div className="flex items-center gap-1 shrink-0">
                   <button
-                    onClick={() => alert(`Viewing file preview: ${doc.name}`)}
+                    onClick={() => popupAlert(`Viewing file preview: ${doc.name}`)}
                     title="View Preview"
                     className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors"
                   >
                     <Eye size={13} />
                   </button>
                   <button
-                    onClick={() => alert(`Downloading file: ${doc.name}`)}
+                    onClick={() => popupAlert(`Downloading file: ${doc.name}`)}
                     title="Download File"
                     className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors"
                   >
