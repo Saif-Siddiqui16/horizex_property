@@ -75,6 +75,43 @@ export const accountingApi = masterApi.injectEndpoints({
       transformResponse: (response) => response?.data || response || {},
       providesTags: ['BankAccounts', 'Payments'],
     }),
+    createBankTransaction: builder.mutation({
+      query: (body) => ({
+        url: '/admin/transactions',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['BankAccounts', 'Payments'],
+    }),
+    transferBetweenAccounts: builder.mutation({
+      query: (body) => ({
+        url: '/admin/transfers',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['BankAccounts', 'Payments'],
+    }),
+    reconcileBankAccount: builder.mutation({
+      query: ({ accountId, ...body }) => ({
+        url: `/admin/accounts/${accountId}/reconcile`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['BankAccounts', 'Payments'],
+    }),
+    getBankReconciliations: builder.query({
+      query: (accountId) => `/admin/accounts/${accountId}/reconciliations`,
+      transformResponse: (response) => response?.data || response || [],
+      providesTags: ['BankAccounts'],
+    }),
+    getAccountReport: builder.query({
+      query: ({ accountId, ...params }) => ({
+        url: `/admin/accounts/${accountId}/report`,
+        params,
+      }),
+      transformResponse: (response) => response?.data || response || {},
+      providesTags: ['BankAccounts', 'Payments'],
+    }),
   }),
 });
 
@@ -88,5 +125,10 @@ export const {
   useUpdateBankAccountMutation,
   useDeleteBankAccountMutation,
   useGetAccountTransactionsQuery,
+  useCreateBankTransactionMutation,
+  useTransferBetweenAccountsMutation,
+  useReconcileBankAccountMutation,
+  useGetBankReconciliationsQuery,
+  useGetAccountReportQuery,
 } = accountingApi;
 

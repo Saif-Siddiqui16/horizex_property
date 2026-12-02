@@ -55,9 +55,10 @@ import OutstandingDues from "./pages/OutstandingDues";
 import RefundsAdjustments from "./pages/RefundsAdjustments";
 import { PaymentForm } from "./pages/PaymentForm";
 
-/* ACCOUNTING */
+/* ACCOUNTING & BOOKKEEPING */
 import { Accounting } from "./pages/Accounting";
 import { ChartOfAccounts } from "./pages/ChartOfAccounts";
+import { Bookkeeping } from "./pages/Bookkeeping";
 import { TaxSettings } from "./pages/TaxSettings";
 import { QuickBooksSettings } from "./pages/QuickBooksSettings";
 import BankAccounts from "./pages/BankAccounts";
@@ -189,8 +190,15 @@ function App() {
             <Route path="/payments/refunds" element={<RefundsAdjustments />} />
             <Route path="/payments/new" element={<PaymentForm />} />
 
+            {/* BOOKKEEPING */}
+            <Route path="/bookkeeping" element={<Bookkeeping defaultTab="accounts" />} />
+            <Route path="/bookkeeping/transactions" element={<Bookkeeping defaultTab="transactions" />} />
+            <Route path="/bookkeeping/transfers" element={<Bookkeeping defaultTab="transfers" />} />
+            <Route path="/bookkeeping/reconcile" element={<Bookkeeping defaultTab="reconcile" />} />
+            <Route path="/bookkeeping/reports" element={<Bookkeeping defaultTab="reports" />} />
+
             {/* ACCOUNTING */}
-            <Route path="/accounting/bank-accounts" element={<Navigate to="/accounting/chart-of-accounts" replace />} />
+            <Route path="/accounting/bank-accounts" element={<Navigate to="/bookkeeping" replace />} />
             <Route path="/accounting" element={<Accounting />} />
             <Route path="/accounting/chart-of-accounts" element={<ChartOfAccounts />} />
             <Route path="/accounting/tax-settings" element={<TaxSettings />} />

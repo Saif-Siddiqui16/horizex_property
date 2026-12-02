@@ -112,6 +112,18 @@ const NAV_ITEMS = [
     ]
   },
   {
+    icon: Landmark,
+    label: "Bookkeeping",
+    path: "/bookkeeping",
+    children: [
+      { label: "Bank Accounts", path: "/bookkeeping" },
+      { label: "Transactions", path: "/bookkeeping/transactions" },
+      { label: "Transfers", path: "/bookkeeping/transfers" },
+      { label: "Reconcile", path: "/bookkeeping/reconcile" },
+      { label: "Account Reports", path: "/bookkeeping/reports" }
+    ]
+  },
+  {
     icon: Calculator,
     label: "Accounting",
     tKey: "sidebar.accounting",

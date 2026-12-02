@@ -1,11 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../api/client';
-import { Building2 } from 'lucide-react';
+import { Building2, ChevronDown, Check } from 'lucide-react';
 
 export const BuildingSelector = () => {
     const [buildings, setBuildings] = useState([]);
     const [selectedId, setSelectedId] = useState('');
+    const [isOpen, setIsOpen] = useState(false);
+    const dropdownRef = useRef(null);
     const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+                setIsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     const fetchBuildings = async () => {
         try {
@@ -72,14 +84,13 @@ export const BuildingSelector = () => {
         };
     }, []);
 
-    const handleChange = (e) => {
-        const val = e.target.value;
+    const selectBuilding = (val) => {
         localStorage.setItem('global_selected_building_id', val);
         setSelectedId(val);
+        setIsOpen(false);
 
-        // If a specific building was chosen, align active company if needed
         if (val) {
-            const foundBuilding = buildings.find(b => b.id.toString() === val.toString());
+            const foundBuilding = buildings.find((b) => b.id.toString() === val.toString());
             if (foundBuilding && foundBuilding.companyId) {
                 const currentComp = localStorage.getItem('global_selected_company_id');
                 if (currentComp && currentComp !== 'all' && currentComp !== foundBuilding.companyId.toString()) {
@@ -95,24 +106,62 @@ export const BuildingSelector = () => {
 
     if (user.role === 'TENANT') return null;
 
+    const selectedBuilding = buildings.find((b) => String(b.id) === String(selectedId));
+    const displayLabel = selectedBuilding ? selectedBuilding.name : 'All Buildings';
+
     return (
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-zinc-50 hover:bg-zinc-100/80 rounded-[var(--radius-md)] border border-zinc-200 min-w-[120px] sm:min-w-[170px] h-9 transition-colors group relative">
-            <Building2 size={16} className="hidden sm:block text-zinc-400 group-hover:text-zinc-600 transition-colors shrink-0" />
-            <select
-                value={selectedId}
-                onChange={handleChange}
-                className="bg-transparent border-none outline-none text-zinc-800 font-semibold text-xs sm:text-sm cursor-pointer w-full appearance-none pr-6 truncate"
+        <div ref={dropdownRef} className="relative w-[150px] sm:w-[195px] shrink-0">
+            <button
+                type="button"
+                onClick={() => setIsOpen((prev) => !prev)}
+                className="w-full h-9 flex items-center justify-between gap-2 px-3 py-1.5 bg-zinc-50 hover:bg-zinc-100/80 rounded-[var(--radius-md)] border border-zinc-200 transition-colors cursor-pointer outline-none"
             >
-                <option value="">All Buildings</option>
-                {buildings.map(b => (
-                    <option key={b.id} value={b.id}>
-                        {b.name}
-                    </option>
-                ))}
-            </select>
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400 group-hover:text-zinc-600 transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </div>
+                <div className="flex items-center gap-2 min-w-0">
+                    <Building2 size={15} className="hidden sm:block text-zinc-400 shrink-0" />
+                    <span className="text-zinc-800 font-semibold text-xs sm:text-sm truncate">
+                        {displayLabel}
+                    </span>
+                </div>
+                <ChevronDown
+                    size={14}
+                    className={`text-zinc-400 shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+                />
+            </button>
+
+            {isOpen && (
+                <div className="absolute left-0 mt-1.5 w-60 bg-white rounded-xl border border-zinc-200 shadow-lg py-1.5 z-50 max-h-64 overflow-y-auto">
+                    <button
+                        type="button"
+                        onClick={() => selectBuilding('')}
+                        className={`w-full px-3.5 py-2 text-left text-xs sm:text-sm flex items-center justify-between transition-colors cursor-pointer ${
+                            selectedId === ''
+                                ? 'bg-blue-50 text-blue-700 font-semibold'
+                                : 'text-zinc-700 hover:bg-zinc-50 font-medium'
+                        }`}
+                    >
+                        <span className="truncate">All Buildings</span>
+                        {selectedId === '' && <Check size={14} className="shrink-0 text-blue-600" />}
+                    </button>
+                    {buildings.map((b) => {
+                        const isActive = String(selectedId) === String(b.id);
+                        return (
+                            <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => selectBuilding(String(b.id))}
+                                className={`w-full px-3.5 py-2 text-left text-xs sm:text-sm flex items-center justify-between transition-colors cursor-pointer ${
+                                    isActive
+                                        ? 'bg-blue-50 text-blue-700 font-semibold'
+                                        : 'text-zinc-700 hover:bg-zinc-50 font-medium'
+                                }`}
+                            >
+                                <span className="truncate">{b.name}</span>
+                                {isActive && <Check size={14} className="shrink-0 text-blue-600" />}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 };
