@@ -1666,6 +1666,8 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
   const [previewLoading, setPreviewLoading] = useState(false);
   const [selectedDocFile, setSelectedDocFile] = useState(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [selectedPolicyFile, setSelectedPolicyFile] = useState(null);
+  const [uploadingPolicy, setUploadingPolicy] = useState(false);
 
   useEffect(() => {
     let url = null;
@@ -1716,7 +1718,13 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
 
   const deletePolicy = async (id) => {
     if (await popupConfirm('Are you sure you want to delete this insurance policy?')) {
-      setPolicies(policies.filter(p => p.id !== id));
+      try {
+        await api.delete(`/api/admin/documents/${id}`);
+        setPolicies(prev => prev.filter(p => p.id !== id));
+        fetchTenantData();
+      } catch (err) {
+        popupAlert(err?.response?.data?.message || 'Failed to delete insurance policy.');
+      }
     }
   };
 
@@ -1756,26 +1764,81 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
     };
   };
 
-  const handleSaveInsurance = (e) => {
+  const handleSaveInsurance = async (e) => {
     e.preventDefault();
     const form = e.target;
-    const newPolicy = {
-      id: editingPolicy ? editingPolicy.id : Date.now(),
-      provider: form.provider.value,
-      policyNumber: form.policyNumber.value,
-      startDate: form.startDate.value,
-      endDate: form.endDate.value,
-      document: 'uploaded_policy.pdf' // Mock upload
-    };
+    const provider = form.provider.value.trim();
+    const policyNumber = form.policyNumber.value.trim();
+    const startDate = form.startDate.value;
+    const endDate = form.endDate.value;
+    const file = selectedPolicyFile || form.policyFile?.files?.[0];
 
-    if (editingPolicy) {
-      setPolicies(policies.map(p => p.id === editingPolicy.id ? newPolicy : p));
-    } else {
-      setPolicies([...policies, newPolicy]);
+    if (!editingPolicy && !file) {
+      popupAlert('Please upload a policy document (PDF or Image).');
+      return;
     }
 
-    setShowAddInsurance(false);
-    setEditingPolicy(null);
+    const insuranceMeta = {
+      entityType: 'INSURANCE_META',
+      provider,
+      policyNumber,
+      coverageType: 'Tenant Liability & Contents',
+      startDate,
+      endDate,
+      status: 'Active',
+      verified: true,
+    };
+
+    const links = [
+      { entityType: 'USER', entityId: tenantData.id },
+      insuranceMeta,
+    ];
+
+    try {
+      setUploadingPolicy(true);
+      if (file) {
+        const fileBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        await api.post('/api/admin/documents', {
+          name: file.name || `${provider.replace(/\s+/g, '_')}_Insurance_Policy.pdf`,
+          type: 'Insurance',
+          expiryDate: endDate || null,
+          fileBase64,
+          fileSize: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
+          mimeType: file.type || 'application/pdf',
+          companyId: tenantData.companyId || null,
+          links,
+        });
+
+        if (editingPolicy?.id) {
+          await api.delete(`/api/admin/documents/${editingPolicy.id}`).catch(() => {});
+        }
+      } else if (editingPolicy?.id) {
+        await api.put(`/api/admin/documents/${editingPolicy.id}`, {
+          name: editingPolicy.document || `${provider}_Insurance_Policy.pdf`,
+          type: 'Insurance',
+          expiryDate: endDate || null,
+          links,
+        });
+      }
+
+      await fetchTenantData();
+      setSelectedPolicyFile(null);
+      setShowAddInsurance(false);
+      setEditingPolicy(null);
+      form.reset();
+      popupAlert('Insurance policy saved to Cloudinary & database.');
+    } catch (err) {
+      console.error('Failed to save insurance policy:', err);
+      popupAlert(err?.response?.data?.message || err?.message || 'Failed to save insurance policy.');
+    } finally {
+      setUploadingPolicy(false);
+    }
   };
 
   const handleSaveDocument = async (e) => {
@@ -2562,13 +2625,23 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
                   </div>
                   <div className="p-6 border-2 border-dashed border-slate-100 rounded-2xl flex flex-col items-center justify-center gap-2 hover:border-indigo-200 transition-all group cursor-pointer relative">
                     <Upload size={24} className="text-slate-300 group-hover:text-indigo-400 transition-all" />
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Upload Policy Document</p>
-                    <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" />
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider text-center">
+                      {selectedPolicyFile ? selectedPolicyFile.name : 'Upload Policy Document (PDF or Image)'}
+                    </p>
+                    <input
+                      type="file"
+                      name="policyFile"
+                      accept=".pdf,image/*"
+                      onChange={(e) => setSelectedPolicyFile(e.target.files?.[0] || null)}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
                   </div>
                 </div>
                 <div className="flex gap-3 mt-8">
-                  <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowAddInsurance(false)}>Cancel</Button>
-                  <Button type="submit" variant="primary" className="flex-1">Save Policy</Button>
+                  <Button type="button" variant="secondary" className="flex-1" onClick={() => { setSelectedPolicyFile(null); setShowAddInsurance(false); }}>Cancel</Button>
+                  <Button type="submit" variant="primary" className="flex-1" disabled={uploadingPolicy}>
+                    {uploadingPolicy ? 'Uploading...' : 'Save Policy'}
+                  </Button>
                 </div>
               </form>
             </div>
@@ -2632,6 +2705,10 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
                     <button
                       onClick={async () => {
                         try {
+                          if (viewingPolicy.documentUrl && viewingPolicy.documentUrl.startsWith('http')) {
+                            window.open(viewingPolicy.documentUrl, '_blank', 'noopener,noreferrer');
+                            return;
+                          }
                           const documentId = viewingPolicy.uploadedDocumentId;
                           if (!documentId) return popupAlert('No document record found for this policy');
 

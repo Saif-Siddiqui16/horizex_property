@@ -80,89 +80,52 @@ export const CaseTable = ({ cases = [], onView, onStatusChange, onDelete }) => {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Case #</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Tenant</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Property</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Unit</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Case Type</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Current Status</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Priority</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Next Action</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Hearing Date</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Assigned Lawyer</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Last Updated</th>
-              <th className="px-5 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Case #</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Tenant</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Property / Unit</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Case Type</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Hearing Date</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Lawyer</th>
+              <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {cases.length === 0 ? (
               <tr>
-                <td colSpan={12} className="px-5 py-12 text-center text-xs font-semibold text-slate-400 bg-white">
+                <td colSpan={8} className="px-5 py-12 text-center text-xs font-semibold text-slate-400 bg-white">
                   No active TAL legal cases found matching the filters.
                 </td>
               </tr>
             ) : (
               cases.map((c) => {
-                const isOverdue = c.priority === 'Urgent' || c.priority === 'High';
                 return (
                   <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       <span className="text-xs font-bold text-slate-800 font-mono tracking-tight">{c.caseNumber}</span>
                     </td>
-                    <td className="px-5 py-4">
-                      <span className="text-xs font-bold text-slate-800">{c.tenantName}</span>
+                    <td className="px-4 py-3.5">
+                      <span className="text-xs font-bold text-slate-800 whitespace-nowrap">{c.tenantName}</span>
                     </td>
-                    <td className="px-5 py-4">
-                      <span className="text-xs font-semibold text-slate-600">{c.propertyName}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="text-xs font-bold font-mono text-slate-700">{c.unitNumber}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="text-xs font-semibold text-slate-500">{c.caseType || 'Other'}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-col gap-1 items-start">
-                        <CaseStatusBadge status={c.status} />
-                        {c.outcome && c.outcome !== 'Pending' && (
-                          <span className={`px-1.5 py-0.5 text-[8px] font-bold rounded uppercase border ${getOutcomeBadgeClass(c.outcome)}`}>
-                            {c.outcome}
-                          </span>
-                        )}
+                    <td className="px-4 py-3.5">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">{c.propertyName || '-'}</span>
+                        <span className="text-[11px] font-mono text-slate-400">{c.unitNumber || '-'}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-4">
-                      <span className={`px-2 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-md ${getPriorityStyle(c.priority)}`}>
-                        {c.priority}
+                    <td className="px-4 py-3.5">
+                      <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">{c.caseType || 'Other'}</span>
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <CaseStatusBadge status={c.status} />
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className="text-xs font-bold text-slate-800 font-mono">
+                        {c.nextHearingDate ? new Date(c.nextHearingDate).toLocaleDateString('en-CA') : 'None'}
                       </span>
                     </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-700">
-                          {getNextActionForStatus(c.status)}
-                        </span>
-                        {isOverdue && (
-                          <span className="px-1.5 py-0.5 text-[8px] font-black uppercase rounded bg-rose-50 text-rose-600 border border-rose-100 animate-pulse">
-                            Overdue
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold text-slate-800 font-mono">
-                          {c.nextHearingDate ? new Date(c.nextHearingDate).toLocaleDateString('en-CA') : 'None'}
-                        </span>
-                        {c.courtRoom && (
-                          <span className="text-[9px] font-semibold text-slate-400 mt-0.5">{c.courtRoom}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-xs font-semibold text-slate-600">
-                      {c.assignedLawyerName}
-                    </td>
-                    <td className="px-5 py-4 text-xs font-bold text-slate-500 font-mono">
-                      {new Date(c.updatedAt || c.createdAt).toLocaleDateString('en-CA')}
+                    <td className="px-4 py-3.5 text-xs font-semibold text-slate-600 max-w-[160px] truncate">
+                      {c.assignedLawyerName || '-'}
                     </td>
                     <td className="px-5 py-4 text-right relative">
                       <div className="flex justify-end gap-1.5 items-center">

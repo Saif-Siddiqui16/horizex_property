@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -17,6 +17,7 @@ import { popupAlert } from '../utils/popup';
 
 export const TALCaseDetail = () => {
 const { id } = useParams();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [caseData, setCaseData] = useState(null);
 
@@ -34,98 +35,62 @@ const { id } = useParams();
   const loadCaseDetail = async () => {
     try {
       setLoading(true);
-      const res = await api.get(`/admin/tal-cases/${id}`).catch(() => ({ data: null }));
-      let data = res.data?.data || res.data;
-
-      if (!data) {
-        const localCases = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-        data = localCases.find(
-          c => String(c.id) === String(id) ||
-               String(c.caseNumber) === String(id) ||
-               String(c.docketNumber) === String(id)
-        );
-      }
-
-      if (!data) {
-        const defaultCases = [
-          {
-            id: 'tal-case-1',
-            caseNumber: 'TAL-2026-0001',
-            docketNumber: 'TAL-2026-0001',
-            companyId: 1,
-            propertyId: 1,
-            propertyName: 'Parkview Heights',
-            unitId: 1,
-            unitNumber: 'Unit 101',
-            tenantId: 1,
-            tenantName: 'Demo Tenant',
-            leaseId: 1,
-            caseType: 'Non-Payment of Rent',
-            reason: 'Unpaid Rent for October & November 2026',
-            subject: 'Rent Recovery and Late Fee Arrears',
-            caseSummary: 'Tenant has not paid rent for 2 consecutive months despite formal notices sent.',
-            status: 'Preparing Documents',
-            priority: 'HIGH',
-            amountOwed: 2500,
-            amountClaimed: 2948,
-            filingFee: 98,
-            legalFees: 350,
-            outstandingRent: 2500,
-            recoveredAmount: 0,
-            paymentStatus: 'Unpaid',
-            filedDate: '2026-11-01',
-            assignedManagerName: 'Admin Administrator',
-            assignedLawyerId: 'lwy-001',
-            assignedLawyerName: 'Me. Jean Tremblay (Tremblay Legal Group)',
-            nextHearingDate: '2026-12-15T10:00:00Z',
-            courtRoom: 'Room 302 - TAL Montreal',
-            createdAt: '2026-11-01T10:00:00Z',
-            documents: [],
-            hearings: [],
-            notes: [],
-            tasks: []
-          }
-        ];
-        data = defaultCases.find(
-          c => String(c.id) === String(id) ||
-               String(c.caseNumber) === String(id) ||
-               String(c.docketNumber) === String(id)
-        );
-      }
+      const res = await api.get(`/admin/tal-cases/${id}`);
+      const data = res.data?.data || res.data;
 
       if (data) {
+        const tenantName = data.tenantName || (data.tenant ? `${data.tenant.firstName || ''} ${data.tenant.lastName || ''}`.trim() : '');
         const safeData = {
           ...data,
-          documents: data.documents || [],
-          hearings: data.hearings || [],
+          caseNumber: data.caseNumber || data.docketNumber || data.id,
+          tenantName,
+          propertyName: data.propertyName || data.property?.name || '',
+          unitNumber: data.unitNumber || data.unit?.unitNumber || '',
+          assignedLawyerName: data.lawyerName || (data.lawyer ? (data.lawyer.firm ? `${data.lawyer.name} (${data.lawyer.firm})` : data.lawyer.name) : ''),
+          documents: (Array.isArray(data.evidenceUrls) && data.evidenceUrls.length > 0)
+            ? data.evidenceUrls.map((url, idx) => ({
+                id: `ev-${idx}`,
+                name: decodeURIComponent(String(url).split('/').pop()?.split('?')[0] || `Evidence_${idx + 1}.pdf`),
+                type: 'TAL_FORMS',
+                fileUrl: url,
+                url,
+                size: 'Cloudinary',
+              }))
+            : (data.documents || []),
+          hearings: data.hearings || data.events || [],
           notes: data.notes || [],
           tasks: data.tasks || [],
-          auditLog: data.auditLog || [
-            {
-              id: 1,
-              timestamp: data.createdAt || new Date().toISOString(),
-              user: data.assignedManagerName || 'Admin Administrator',
-              action: 'CREATE',
-              field: 'Status',
-              oldValue: 'None',
-              newValue: data.status || 'Draft'
-            }
-          ]
         };
         setCaseData(safeData);
 
-        const [tenantRes, leaseRes] = await Promise.all([
+        const [tenantRes, leaseRes, notesRes] = await Promise.all([
           data.tenantId ? api.get(`/api/admin/tenants/${data.tenantId}`).catch(() => null) : null,
-          data.leaseId ? api.get(`/api/admin/leases/${data.leaseId}`).catch(() => null) : null
+          data.leaseId ? api.get(`/api/admin/leases/${data.leaseId}`).catch(() => null) : null,
+          api.get(`/api/admin/notes?targetType=TAL_CASE&targetId=${id}`).catch(() => null)
         ]);
 
         if (tenantRes?.data) setTenant(tenantRes.data?.data || tenantRes.data);
         if (leaseRes?.data) setLease(leaseRes.data?.data || leaseRes.data);
+        const dbNotes = notesRes?.data?.data || notesRes?.data || [];
+        if (Array.isArray(dbNotes)) {
+          setCaseData((prev) => prev ? {
+            ...prev,
+            notes: dbNotes.map((n) => ({
+              id: n.id,
+              text: n.content || n.text || "",
+              content: n.content || n.text || "",
+              timestamp: n.createdAt || n.timestamp,
+              createdAt: n.createdAt || n.timestamp,
+              author: n.authorName || n.author?.firstName || "Admin",
+            })),
+          } : prev);
+        }
 
         setLedgerData([]);
       }
     } catch (e) {
       console.error(e);
+      setCaseData(null);
     } finally {
       setLoading(false);
     }
@@ -138,74 +103,32 @@ const { id } = useParams();
   // Actions
   const handleAddHearing = async (hearing) => {
     try {
-      const currentLocal = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-      const idx = currentLocal.findIndex(c => String(c.id) === String(id) || String(c.caseNumber) === String(id) || String(c.docketNumber) === String(id));
-      const newHearing = { id: Date.now(), ...hearing, createdAt: new Date().toISOString() };
-      if (idx !== -1) {
-        currentLocal[idx].hearings = currentLocal[idx].hearings || [];
-        currentLocal[idx].hearings.push(newHearing);
-        if (hearing.date) currentLocal[idx].nextHearingDate = hearing.date;
-        if (hearing.courtRoom) currentLocal[idx].courtRoom = hearing.courtRoom;
-        localStorage.setItem('mock_tal_cases', JSON.stringify(currentLocal));
-      }
-      await api.post(`/admin/tal-cases/${id}/hearings`, hearing).catch(() => {});
-      loadCaseDetail();
+      await api.post(`/admin/tal-cases/${id}/hearings`, {
+        eventDate: hearing.date || hearing.eventDate,
+        eventType: hearing.type || hearing.eventType || 'HEARING',
+        description: hearing.notes || hearing.description || hearing.courtRoom || 'TAL Hearing',
+      });
+      await loadCaseDetail();
     } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleUploadDocument = async (doc) => {
-    try {
-      const currentLocal = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-      const idx = currentLocal.findIndex(c => String(c.id) === String(id) || String(c.caseNumber) === String(id) || String(c.docketNumber) === String(id));
-      const newDoc = { id: Date.now(), ...doc, uploadedAt: new Date().toISOString() };
-      if (idx !== -1) {
-        currentLocal[idx].documents = currentLocal[idx].documents || [];
-        currentLocal[idx].documents.push(newDoc);
-        localStorage.setItem('mock_tal_cases', JSON.stringify(currentLocal));
-      }
-      await api.post(`/admin/tal-cases/${id}/documents`, doc).catch(() => {});
-      loadCaseDetail();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleDeleteDocument = async (docId) => {
-    try {
-      const currentLocal = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-      const idx = currentLocal.findIndex(c => String(c.id) === String(id) || String(c.caseNumber) === String(id) || String(c.docketNumber) === String(id));
-      if (idx !== -1 && currentLocal[idx].documents) {
-        currentLocal[idx].documents = currentLocal[idx].documents.filter(d => String(d.id) !== String(docId));
-        localStorage.setItem('mock_tal_cases', JSON.stringify(currentLocal));
-      }
-      await api.delete(`/admin/tal-cases/${id}/documents/${docId}`).catch(() => {});
-      loadCaseDetail();
-    } catch (e) {
-      console.error(e);
+      popupAlert(e?.response?.data?.message || 'Failed to schedule hearing.');
     }
   };
 
   const handleAddNote = async (note) => {
+    const content = typeof note === 'string' ? note : (note?.text || note?.content || '');
+    if (!content.trim()) return;
     try {
-      const currentLocal = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-      const idx = currentLocal.findIndex(c => String(c.id) === String(id) || String(c.caseNumber) === String(id) || String(c.docketNumber) === String(id));
-      const newNote = {
-        id: Date.now(),
-        content: typeof note === 'string' ? note : (note.text || note.content),
-        createdAt: new Date().toISOString(),
-        author: activeRole || 'Admin Administrator'
-      };
-      if (idx !== -1) {
-        currentLocal[idx].notes = currentLocal[idx].notes || [];
-        currentLocal[idx].notes.push(newNote);
-        localStorage.setItem('mock_tal_cases', JSON.stringify(currentLocal));
-      }
-      await api.post('/admin/notes', { entityType: 'TAL_CASE', entityId: id, content: typeof note === 'string' ? note : note.text }).catch(() => {});
-      loadCaseDetail();
+      await api.post('/api/admin/notes', {
+        targetType: 'TAL_CASE',
+        targetId: id,
+        entityType: 'TAL_CASE',
+        entityId: id,
+        title: `TAL Case Note (${caseData?.caseNumber || id})`,
+        content: content.trim(),
+      });
+      await loadCaseDetail();
     } catch (e) {
-      console.error(e);
+      popupAlert(e?.response?.data?.message || 'Failed to save internal note.');
     }
   };
 
@@ -307,8 +230,37 @@ const { id } = useParams();
   };
 
 
+  const handleUploadDocument = async (doc) => {
+    if (!doc?.fileBase64) {
+      popupAlert('Please select a file to upload.');
+      return;
+    }
+    try {
+      await api.post(`/admin/tal-cases/${id}/documents`, {
+        fileBase64: doc.fileBase64,
+        name: doc.name,
+      });
+      await loadCaseDetail();
+      popupAlert('Document uploaded to Cloudinary.');
+    } catch (e) {
+      popupAlert(e?.response?.data?.message || 'Failed to upload document.');
+    }
+  };
+
+  const handleDeleteDocument = async (doc) => {
+    const targetUrl = doc?.fileUrl || doc?.url;
+    if (!targetUrl) return;
+    try {
+      await api.delete(`/admin/tal-cases/${id}/documents`, { data: { url: targetUrl } });
+      await loadCaseDetail();
+      popupAlert('Document removed from case.');
+    } catch (e) {
+      popupAlert(e?.response?.data?.message || 'Failed to remove document.');
+    }
+  };
+
   const handleBack = () => {
-    window.location.href = '/tal-cases';
+    navigate('/tal-cases');
   };
 
   const handleRoleChange = (role) => {
@@ -317,10 +269,9 @@ const { id } = useParams();
   };
 
   // Permissions helper
-  const canModify = ['Super Admin', 'Property Manager'].includes(activeRole);
-  const canUpdateHearings = ['Super Admin', 'Property Manager', 'Lawyer'].includes(activeRole);
-  const isReadOnly = activeRole === 'Read Only';
-  const isLawyer = activeRole === 'Lawyer';
+  const canModify = true;
+  const canUpdateHearings = true;
+  const isReadOnly = false;
 
   // Export functions
   const handleExportReport = (format) => {
@@ -373,22 +324,7 @@ const { id } = useParams();
               Back to Case List
             </Button>
 
-            {/* Developer Permission Switcher */}
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Simulate Role:</span>
-              <select
-                value={activeRole}
-                onChange={(e) => handleRoleChange(e.target.value)}
-                className="text-[10px] font-bold border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 outline-none"
-              >
-                <option value="Super Admin">Super Admin</option>
-                <option value="Property Manager">Property Manager</option>
-                <option value="Lawyer">Lawyer</option>
-                <option value="Staff">Staff</option>
-                <option value="Read Only">Read Only</option>
-              </select>
             </div>
-          </div>
 
           <div className="flex items-center gap-2">
             <select
@@ -423,53 +359,6 @@ const { id } = useParams();
         ) : (
           <div className="space-y-6">
 
-            {/* Stepper Status Workflow Panel */}
-            <Card className="p-5 bg-white border border-slate-200 rounded-[22px] shadow-sm overflow-x-auto no-scrollbar">
-              <h3 className="text-xs font-black text-slate-800 tracking-wider uppercase mb-4 flex items-center justify-between">
-                <span>TAL Legal Status Flow Stepper</span>
-                <span className="text-[10px] font-black text-indigo-600 uppercase font-mono bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded">
-                  Current Status: {caseData.status}
-                </span>
-              </h3>
-              
-              <div className="flex items-center gap-3 min-w-[900px] py-2">
-                {Object.keys(TAL_CASE_STATUSES).map((k, idx) => {
-                  const stepConfig = TAL_CASE_STATUSES[k];
-                  const currentStep = Object.values(TAL_CASE_STATUSES).find(s => s.label === caseData.status);
-                  const isCompleted = currentStep ? stepConfig.step < currentStep.step : false;
-                  const isCurrent = stepConfig.label === caseData.status;
-
-                  let bulletColor = 'bg-slate-200 text-slate-500 border-slate-300';
-                  if (isCompleted) {
-                    bulletColor = 'bg-emerald-500 text-white border-emerald-600';
-                  } else if (isCurrent) {
-                    bulletColor = 'bg-zinc-900 text-white border-indigo-700 ring-4 ring-indigo-100';
-                  }
-
-                  return (
-                    <div key={k} className="flex-1 flex flex-col items-center text-center relative group">
-                      {/* Connector Line */}
-                      {idx > 0 && (
-                        <div className={`absolute right-1/2 top-4 w-full h-0.5 -translate-y-1/2 z-0 ${
-                          isCompleted || isCurrent ? 'bg-emerald-500' : 'bg-slate-100'
-                        }`} />
-                      )}
-                      
-                      <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold text-xs z-10 transition-all ${bulletColor}`}>
-                        {idx + 1}
-                      </div>
-                      
-                      <span className={`text-[9px] font-black uppercase tracking-wider mt-2 block ${
-                        isCurrent ? 'text-indigo-600 font-black' : isCompleted ? 'text-emerald-600' : 'text-slate-400'
-                      }`}>
-                        {stepConfig.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-            
             {/* TAL Case Overview Steps to Follow with Checkboxes */}
             <CaseOverviewSteps 
               selectedCaseId={id} 
@@ -483,22 +372,22 @@ const { id } = useParams();
               <div className="lg:col-span-2 space-y-6">
                 
                 {/* Case Summary Panel */}
-                <div className="relative">
+                <div className="space-y-2">
                   <CaseSummaryCard caseData={caseData} />
-                  
-                  {/* Status Transition Control (Role Checked) */}
+
+                  {/* Status Transition Control */}
                   {canModify && (
-                    <div className="absolute right-6 bottom-6">
+                    <div className="flex justify-end relative">
                       <Button
                         variant="secondary"
                         onClick={() => setShowStatusTransition(!showStatusTransition)}
-                        className="text-[10px] font-black uppercase tracking-wider py-1 h-8 bg-white/20 text-white border-white/20 hover:bg-white/30"
+                        className="text-[10px] font-black uppercase tracking-wider py-1.5 h-8"
                       >
                         Transition Status
                       </Button>
 
                       {showStatusTransition && (
-                        <div className="absolute right-0 bottom-10 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-20 p-1 flex flex-col text-left">
+                        <div className="absolute right-0 top-10 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-20 p-1 flex flex-col text-left">
                           <h4 className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-2.5 py-1.5 border-b border-slate-100">Move Workflow to:</h4>
                           {Object.keys(TAL_CASE_STATUSES).map((k) => {
                             const val = TAL_CASE_STATUSES[k].label;
@@ -519,122 +408,12 @@ const { id } = useParams();
                   )}
                 </div>
 
-                {/* Workflow Automated Next Action Card */}
-                <Card className="p-5 bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-[22px] shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div className="space-y-1">
-                    <span className="text-[9px] font-black text-indigo-600 uppercase tracking-widest font-mono">
-                      Workflow Engine: Next Action Directive
-                    </span>
-                    <h4 className="text-sm font-black text-slate-800">
-                      {Object.values(TAL_CASE_STATUSES).find(s => s.label === caseData.status)?.nextAction || 'Complete case information'}
-                    </h4>
-                    <p className="text-[10px] text-slate-400 font-bold">
-                      Filing Target Due Date: {new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA')}
-                    </p>
-                  </div>
-                  {caseData.priority === 'Urgent' && (
-                    <span className="px-2.5 py-1 text-[9px] font-black uppercase rounded-full bg-rose-100 text-rose-700 border border-rose-200 animate-pulse">
-                      Urgent Action Required
-                    </span>
-                  )}
-                </Card>
-
-                {/* Financial Summary Card */}
-                <Card className="p-5 bg-white border border-slate-200 rounded-[22px] shadow-sm">
-                  <h4 className="text-xs font-black text-slate-800 tracking-wider uppercase mb-4 flex items-center gap-1.5">
-                    <DollarSign size={14} className="text-indigo-600" />
-                    TAL Dispute Financial Statement
-                  </h4>
-                  
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                      <span className="text-[9px] text-slate-400 font-black uppercase tracking-wider block">Monthly Rent</span>
-                      <span className="text-base font-black text-slate-800 font-mono mt-1 block">${caseData.monthlyRent || 1200}</span>
-                    </div>
-                    
-                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                      <span className="text-[9px] text-slate-400 font-black uppercase tracking-wider block">Outstanding Rent</span>
-                      <span className="text-base font-black text-rose-600 font-mono mt-1 block">${caseData.outstandingRent || 0}</span>
-                    </div>
-
-                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                      <span className="text-[9px] text-slate-400 font-black uppercase tracking-wider block">Filing & Legal Fees</span>
-                      <span className="text-base font-black text-slate-800 font-mono mt-1 block">${(caseData.filingFee || 0) + (caseData.legalFees || 0)}</span>
-                    </div>
-
-                    <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                      <span className="text-[9px] text-slate-400 font-black uppercase tracking-wider block">Total Claim Amount</span>
-                      <span className="text-base font-black text-indigo-600 font-mono mt-1 block">${caseData.amountClaimed || 0}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-t border-slate-100 mt-4 pt-4">
-                    <div className="flex items-center gap-4">
-                      <div>
-                        <span className="text-[9px] text-slate-400 font-black uppercase tracking-wider">Recovered Amount</span>
-                        <span className="text-xs font-bold text-slate-700 font-mono block mt-0.5">${caseData.recoveredAmount || 0}</span>
-                      </div>
-                      <div className="w-px h-8 bg-slate-200" />
-                      <div>
-                        <span className="text-[9px] text-slate-400 font-black uppercase tracking-wider">Outstanding Balance</span>
-                        <span className="text-xs font-black text-rose-600 font-mono block mt-0.5">
-                          ${(caseData.amountClaimed || 0) - (caseData.recoveredAmount || 0)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <span className="text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-100 px-2 py-0.5 rounded-md">
-                      Payment Status: {caseData.paymentStatus || 'Unpaid'}
-                    </span>
-                  </div>
-                </Card>
-                
                 {/* Case Hearings Schedule */}
                 <CaseHearingList hearings={caseData.hearings} onAddHearing={canUpdateHearings ? handleAddHearing : () => popupAlert('Unauthorized')} />
                 
-                {/* Reusable Tasks Lists */}
-                <CaseTasks
-                  tasks={caseData.tasks}
-                  onAddTask={canModify ? handleAddTask : () => popupAlert('Unauthorized')}
-                  onCompleteTask={!isReadOnly ? handleCompleteTask : () => popupAlert('Unauthorized')}
-                  onDeleteTask={canModify ? handleDeleteTask : () => popupAlert('Unauthorized')}
-                />
+                </div>
 
-                {/* Audit Logs Table */}
-                <Card className="p-5 bg-white border border-slate-200 rounded-[22px] shadow-sm">
-                  <h3 className="text-xs font-black text-slate-800 tracking-wider uppercase mb-1">Immutable Audit Log</h3>
-                  <p className="text-[10px] text-slate-400 font-medium mb-4">Chronological log of edits and status logs</p>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-[11px] border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200">
-                          <th className="px-4 py-2 font-black text-slate-400 uppercase">Timestamp</th>
-                          <th className="px-4 py-2 font-black text-slate-400 uppercase">User</th>
-                          <th className="px-4 py-2 font-black text-slate-400 uppercase">Action</th>
-                          <th className="px-4 py-2 font-black text-slate-400 uppercase">Field</th>
-                          <th className="px-4 py-2 font-black text-slate-400 uppercase">Old Value</th>
-                          <th className="px-4 py-2 font-black text-slate-400 uppercase">New Value</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-slate-600 font-medium">
-                        {(caseData.auditLog || []).map((log, idx) => (
-                          <tr key={log.id || idx}>
-                            <td className="px-4 py-2 font-mono">{new Date(log.timestamp).toLocaleString()}</td>
-                            <td className="px-4 py-2 font-bold text-slate-700">{log.user}</td>
-                            <td className="px-4 py-2">{log.action}</td>
-                            <td className="px-4 py-2 font-mono">{log.field}</td>
-                            <td className="px-4 py-2 text-rose-600 font-mono truncate max-w-[100px]">{log.oldValue}</td>
-                            <td className="px-4 py-2 text-emerald-600 font-mono truncate max-w-[100px]">{log.newValue}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
-              </div>
-
-              {/* Right Column: Docs + Notes + Timeline */}
+              {/* Right Column: Docs + Notes */}
               <div className="space-y-6">
                 <CaseDocuments
                   documents={caseData.documents}
@@ -642,7 +421,7 @@ const { id } = useParams();
                   onDelete={canModify ? handleDeleteDocument : () => popupAlert('Unauthorized')}
                 />
                 <CaseNotes notes={caseData.notes} onAddNote={!isReadOnly ? handleAddNote : () => popupAlert('Unauthorized')} />
-                <LegalTimeline timeline={caseData.timeline} />
+                
               </div>
 
             </div>

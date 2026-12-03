@@ -49,23 +49,30 @@ export const CaseNotes = ({ notes = [], onAddNote }) => {
           No internal notes logged.
         </div>
       ) : (
-        <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
-          {[...notes].reverse().map((note) => (
-            <div key={note.id} className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col gap-1.5">
-              <p className="text-xs text-slate-700 font-medium whitespace-pre-line">{note.text}</p>
-              
-              <div className="flex justify-between items-center text-[9px] text-slate-400 font-bold border-t border-slate-200/40 pt-1.5">
-                <div className="flex items-center gap-1">
-                  <User size={10} className="shrink-0" />
-                  <span>{note.author}</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Calendar size={10} className="shrink-0" />
-                  <span>{new Date(note.timestamp).toLocaleString()}</span>
+        <div className="space-y-3 max-h-[240px] overflow-y-auto pr-1">
+          {[...notes].reverse().map((note) => {
+            const noteBody = note.text || note.content || '';
+            const rawTs = note.timestamp || note.createdAt;
+            const dateStr = rawTs && !Number.isNaN(new Date(rawTs).getTime())
+              ? new Date(rawTs).toLocaleString()
+              : '-';
+            return (
+              <div key={note.id} className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col gap-1.5">
+                <p className="text-xs text-slate-700 font-medium whitespace-pre-line">{noteBody}</p>
+                
+                <div className="flex justify-between items-center text-[9px] text-slate-400 font-bold border-t border-slate-200/40 pt-1.5">
+                  <div className="flex items-center gap-1">
+                    <User size={10} className="shrink-0" />
+                    <span>{note.author || 'Admin'}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Calendar size={10} className="shrink-0" />
+                    <span>{dateStr}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </Card>

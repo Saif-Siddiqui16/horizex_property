@@ -7,7 +7,8 @@ import { popupAlert } from '../../utils/popup';
 export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
   const [docName, setDocName] = useState('');
   const [docType, setDocType] = useState('LEASE_AGREEMENT');
-  const [docSize, setDocSize] = useState('1.5 MB');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   const getDocIcon = (type) => {
     switch (type) {
@@ -39,20 +40,35 @@ export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
     }
   };
 
-  const handleUploadSubmit = (e) => {
+  const handleUploadSubmit = async (e) => {
     e.preventDefault();
-    if (!docName.trim()) return;
+    if (!selectedFile) {
+      popupAlert('Please choose a PDF or Image file to upload.');
+      return;
+    }
 
-    onUpload({
-      name: docName.trim().endsWith('.pdf') || docName.trim().endsWith('.zip') || docName.trim().endsWith('.jpg') ? docName.trim() : `${docName.trim()}.pdf`,
-      type: docType,
-      size: docSize,
-      uploadedAt: new Date().toISOString(),
-      uploadedBy: 'Admin User',
-      version: 'v1.0'
-    });
+    try {
+      setUploading(true);
+      const fileBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(selectedFile);
+      });
 
-    setDocName('');
+      const finalName = (docName.trim() || selectedFile.name);
+      await onUpload({
+        name: finalName,
+        type: docType,
+        fileBase64,
+        size: `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB`,
+      });
+
+      setDocName('');
+      setSelectedFile(null);
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -61,7 +77,7 @@ export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
       <p className="text-[10px] text-slate-400 font-medium mb-4">Upload and categorize legal forms, tenant evidence, and correspondence</p>
 
       {/* Upload Form */}
-      <form onSubmit={handleUploadSubmit} className="bg-slate-50 p-4.5 rounded-2xl border border-slate-100 mb-5 space-y-3">
+      <form onSubmit={handleUploadSubmit} className="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-5 space-y-3 overflow-hidden">
         <h4 className="text-[10px] font-black text-indigo-600 uppercase tracking-widest flex items-center gap-1.5">
           <Upload size={12} />
           Upload Legal Document
@@ -69,17 +85,27 @@ export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
         <div className="space-y-2.5">
           <input
             type="text"
-            required
-            placeholder="File name... (e.g. Rent Ledger June 2026)"
+            placeholder="File name (optional)..."
             value={docName}
             onChange={(e) => setDocName(e.target.value)}
             className="w-full px-3.5 py-2.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl outline-none focus:border-indigo-500 text-slate-700 placeholder:text-slate-400"
           />
-          <div className="flex gap-2">
+          <label className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs font-semibold bg-white border border-dashed border-slate-300 rounded-xl cursor-pointer hover:border-indigo-400">
+            <span className="truncate text-slate-500">
+              {selectedFile ? selectedFile.name : 'Choose PDF or Image...'}
+            </span>
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="hidden"
+            />
+          </label>
+          <div className="flex items-center gap-2 min-w-0">
             <select
               value={docType}
               onChange={(e) => setDocType(e.target.value)}
-              className="flex-1 px-3 py-2.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl outline-none text-slate-700"
+              className="flex-1 min-w-0 px-3 py-2.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl outline-none text-slate-700 truncate"
             >
               {Object.keys(TAL_DOCUMENT_TYPES).map(k => (
                 <option key={k} value={k}>{TAL_DOCUMENT_TYPES[k].label}</option>
@@ -87,9 +113,10 @@ export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
             </select>
             <button
               type="submit"
-              className="px-4.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors shrink-0"
+              disabled={uploading}
+              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors shrink-0"
             >
-              Upload
+              {uploading ? 'Uploading...' : 'Upload'}
             </button>
           </div>
         </div>
@@ -101,7 +128,7 @@ export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
           No files uploaded yet.
         </div>
       ) : (
-        <div className="divide-y divide-slate-100 max-h-[350px] overflow-y-auto pr-1">
+        <div className="divide-y divide-slate-100 max-h-[180px] overflow-y-auto pr-1">
           {documents.map((doc) => {
             const Icon = getDocIcon(doc.type);
             const label = TAL_DOCUMENT_TYPES[doc.type]?.label || doc.type || 'Other';
@@ -126,21 +153,38 @@ export const CaseDocuments = ({ documents = [], onUpload, onDelete }) => {
 
                 <div className="flex items-center gap-1 shrink-0">
                   <button
-                    onClick={() => popupAlert(`Viewing file preview: ${doc.name}`)}
+                    type="button"
+                    onClick={() => {
+                      const target = doc.fileUrl || doc.url;
+                      if (!target) { popupAlert('No file URL attached.'); return; }
+                      window.open(target, '_blank', 'noopener,noreferrer');
+                    }}
                     title="View Preview"
                     className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors"
                   >
                     <Eye size={13} />
                   </button>
                   <button
-                    onClick={() => popupAlert(`Downloading file: ${doc.name}`)}
+                    type="button"
+                    onClick={() => {
+                      const target = doc.fileUrl || doc.url;
+                      if (!target) { popupAlert('No file URL attached.'); return; }
+                      const a = document.createElement('a');
+                      a.href = target;
+                      a.target = '_blank';
+                      a.download = doc.name || 'document';
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                    }}
                     title="Download File"
                     className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors"
                   >
                     <Download size={13} />
                   </button>
                   <button
-                    onClick={() => onDelete(doc.id)}
+                    type="button"
+                    onClick={() => onDelete(doc)}
                     title="Delete File"
                     className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-rose-600 transition-colors"
                   >

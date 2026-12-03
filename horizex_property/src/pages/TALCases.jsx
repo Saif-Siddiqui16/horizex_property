@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 
 
@@ -31,6 +32,7 @@ import { popupAlert, popupConfirm } from '../utils/popup';
 
 export const TALCases = ({ defaultTab = 'overview' }) => {
 
+const navigate = useNavigate();
 const [activeTab, setActiveTab] = useState(defaultTab);
 
   const [loading, setLoading] = useState(true);
@@ -112,6 +114,8 @@ const [activeTab, setActiveTab] = useState(defaultTab);
   const [formExpectedFilingDate, setFormExpectedFilingDate] = useState('');
 
   const [formInternalNotes, setFormInternalNotes] = useState('');
+  const [formEvidenceFiles, setFormEvidenceFiles] = useState([]);
+  const [submittingCase, setSubmittingCase] = useState(false);
 
 
 
@@ -138,6 +142,8 @@ const [activeTab, setActiveTab] = useState(defaultTab);
         tenantName: c.tenantName || (c.tenant ? `${c.tenant.firstName || ''} ${c.tenant.lastName || ''}`.trim() : 'Tenant'),
         propertyName: c.propertyName || c.property?.name || '',
         unitNumber: c.unitNumber || c.unit?.unitNumber || '',
+        assignedLawyerName: c.lawyerName || (c.lawyer ? (c.lawyer.firm ? `${c.lawyer.name} (${c.lawyer.firm})` : c.lawyer.name) : '-'),
+        nextHearingDate: c.events?.[0]?.eventDate || c.nextHearingDate || null,
       }));
 
       // Apply company filter strictly if active
@@ -404,6 +410,28 @@ const [activeTab, setActiveTab] = useState(defaultTab);
     const resolvedTenantId = matchedLease.tenantId || matchedLease.tenant?.id || null;
     const resolvedLawyerName = matchedLawyer ? (matchedLawyer.firm ? `${matchedLawyer.name} (${matchedLawyer.firm})` : matchedLawyer.name) : null;
 
+    let evidenceFiles = [];
+    if (formEvidenceFiles.length > 0) {
+      try {
+        setSubmittingCase(true);
+        evidenceFiles = await Promise.all(
+          formEvidenceFiles.map(
+            (file) =>
+              new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve({ name: file.name, fileBase64: reader.result });
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+              })
+          )
+        );
+      } catch (err) {
+        setSubmittingCase(false);
+        popupAlert('Failed to read selected file(s).');
+        return;
+      }
+    }
+
     const newCasePayload = {
       caseNumber: generatedCaseNum,
       docketNumber: generatedCaseNum,
@@ -432,14 +460,18 @@ const [activeTab, setActiveTab] = useState(defaultTab);
       lawyerName: resolvedLawyerName,
       assignedLawyerId: formLawyerId || null,
       assignedLawyerName: resolvedLawyerName,
+      evidenceFiles,
     };
 
     try {
+      setSubmittingCase(true);
       await api.post('/admin/tal-cases', newCasePayload);
     } catch (apiErr) {
       console.error('Failed to file TAL case:', apiErr);
       popupAlert(apiErr?.response?.data?.message || apiErr?.message || 'Failed to save TAL Case to database.');
       return;
+    } finally {
+      setSubmittingCase(false);
     }
 
     setShowCreateModal(false);
@@ -453,6 +485,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
     setFormAmountOwed('');
     setFormExpectedFilingDate('');
     setFormInternalNotes('');
+    setFormEvidenceFiles([]);
 
     loadData();
     popupAlert(isDraft ? 'Case draft saved successfully.' : 'TAL Case filed successfully.');
@@ -472,9 +505,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
 
   const handleViewDetail = (id) => {
-
-    window.location.href = `/tal-cases/${id}`;
-
+    navigate(`/tal-cases/${id}`);
   };
 
 
@@ -1189,21 +1220,31 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
 
                 <div>
-
-                  <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Supporting Documents / Evidence Upload</label>
-
-                  <div className="flex items-center justify-center border-2 border-dashed border-slate-200 rounded-xl p-2.5 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer">
-
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
-
-                      <Download size={14} className="text-slate-400" />
-
-                      Click or drag files here
-
+                  <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Supporting Documents / Evidence Upload (Optional)</label>
+                  <label className="flex items-center justify-between gap-2 border-2 border-dashed border-slate-200 rounded-xl p-2.5 bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer">
+                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5 truncate">
+                      <Download size={14} className="text-slate-400 shrink-0" />
+                      {formEvidenceFiles.length > 0
+                        ? `${formEvidenceFiles.length} file(s): ${formEvidenceFiles.map(f => f.name).join(', ')}`
+                        : 'Click to choose PDF or Image(s)'}
                     </span>
-
-                  </div>
-
+                    {formEvidenceFiles.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={(ev) => { ev.preventDefault(); setFormEvidenceFiles([]); }}
+                        className="text-[10px] font-bold text-rose-600 hover:underline shrink-0"
+                      >
+                        Clear
+                      </button>
+                    )}
+                    <input
+                      type="file"
+                      multiple
+                      accept=".pdf,image/*"
+                      onChange={(e) => setFormEvidenceFiles(Array.from(e.target.files || []))}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
 
               </div>
@@ -1236,11 +1277,9 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
                 <Button onClick={() => setShowCreateModal(false)} variant="secondary" className="flex-1 text-xs font-bold">Cancel</Button>
 
-                <Button onClick={() => handleCreateCaseSubmit(null, true)} variant="secondary" className="flex-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200">Save Draft</Button>
+                
 
-                <Button onClick={() => handleCreateCaseSubmit(null, false)} variant="secondary" className="flex-1 text-xs font-bold bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100">Generate Documents</Button>
-
-                <Button type="submit" variant="primary" className="flex-1 text-xs font-bold">File TAL Case</Button>
+                <Button type="submit" variant="primary" disabled={submittingCase} className="flex-1 text-xs font-bold">{submittingCase ? 'Uploading & Filing...' : 'File TAL Case'}</Button>
 
               </div>
 
