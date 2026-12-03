@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Landmark,
   Plus,
@@ -35,18 +36,24 @@ import {
 import { useGetCompaniesQuery } from '../store/api/companiesApi';
 
 const TABS = [
-  { id: 'accounts', label: 'Bank Accounts', icon: Landmark },
-  { id: 'transactions', label: 'Transactions', icon: Receipt },
-  { id: 'transfers', label: 'Transfers', icon: ArrowLeftRight },
-  { id: 'reconcile', label: 'Reconcile', icon: CheckCircle2 },
-  { id: 'reports', label: 'Account Reports', icon: FileBarChart2 },
+  { id: 'accounts', label: 'Bank Accounts', icon: Landmark, path: '/bookkeeping' },
+  { id: 'transactions', label: 'Transactions', icon: Receipt, path: '/bookkeeping/transactions' },
+  { id: 'transfers', label: 'Transfers', icon: ArrowLeftRight, path: '/bookkeeping/transfers' },
+  { id: 'reconcile', label: 'Reconcile', icon: CheckCircle2, path: '/bookkeeping/reconcile' },
+  { id: 'reports', label: 'Account Reports', icon: FileBarChart2, path: '/bookkeeping/reports' },
 ];
 
 const fmtMoney = (val) =>
   `$${Number(val || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(defaultTab);
+  const switchTab = (tabId) => {
+    setActiveTab(tabId);
+    const target = TABS.find((t) => t.id === tabId);
+    if (target?.path) navigate(target.path);
+  };
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [toast, setToast] = useState({ type: '', text: '' });
 
@@ -494,8 +501,8 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
             Manage bank accounts, live balances, inter-account transfers, statement reconciliation, and per-account reports.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="px-4 py-2 bg-slate-50 rounded-xl border border-slate-200 text-right">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+          <div className="px-4 py-2 bg-slate-50 rounded-xl border border-slate-200 text-right whitespace-nowrap">
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Bank Balance</p>
             <p className="text-lg font-black text-slate-900">{fmtMoney(totalPortfolioBalance)}</p>
           </div>
@@ -505,14 +512,14 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
               setShowTxModal(true);
             }}
             disabled={!accounts.length}
-            className="h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <Plus size={15} />
             Record Entry
           </button>
           <button
             onClick={openCreateAcc}
-            className="h-11 px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-sm"
+            className="h-11 px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-sm whitespace-nowrap"
           >
             <Plus size={15} />
             Add Bank Account
@@ -521,17 +528,17 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
       </div>
 
       {/* Navigation Tabs & Account Selector */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => switchTab(tab.id)}
                 className={clsx(
-                  'px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer',
+                  'px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0',
                   active
                     ? 'bg-zinc-900 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-100'
@@ -545,15 +552,15 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
         </div>
 
         {activeTab !== 'accounts' && accounts.length > 0 && (
-          <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Account:</span>
+          <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-sm shrink-0">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Account:</span>
             <select
               value={activeAccount?.id || ''}
               onChange={(e) => {
                 setSelectedAccountId(e.target.value);
                 setCheckedIds([]);
               }}
-              className="text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+              className="text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer max-w-[220px] truncate"
             >
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -639,7 +646,7 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
                       <button
                         onClick={() => {
                           setSelectedAccountId(acc.id);
-                          setActiveTab('transactions');
+                          switchTab('transactions');
                         }}
                         className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
                       >
@@ -648,7 +655,7 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
                       <button
                         onClick={() => {
                           setSelectedAccountId(acc.id);
-                          setActiveTab('reconcile');
+                          switchTab('reconcile');
                         }}
                         className="flex-1 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold cursor-pointer"
                       >
@@ -657,7 +664,7 @@ export const Bookkeeping = ({ defaultTab = 'accounts' }) => {
                       <button
                         onClick={() => {
                           setSelectedAccountId(acc.id);
-                          setActiveTab('reports');
+                          switchTab('reports');
                         }}
                         className="flex-1 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-bold cursor-pointer"
                       >
