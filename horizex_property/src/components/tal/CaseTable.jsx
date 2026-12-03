@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Eye, Edit3, ArrowUpDown, ShieldAlert, MoreVertical, FileUp, CalendarPlus, Power, FileText, CheckCircle } from 'lucide-react';
+import { Eye, Edit3, ArrowUpDown, ShieldAlert, MoreVertical, FileUp, CalendarPlus, Power, FileText, CheckCircle, Trash2 } from 'lucide-react';
 import { CaseStatusBadge } from './CaseStatusBadge';
 import { TAL_CASE_PRIORITIES, TAL_CASE_STATUSES } from '../../constants/talCases';
 
-export const CaseTable = ({ cases = [], onView, onStatusChange }) => {
+export const CaseTable = ({ cases = [], onView, onStatusChange, onDelete }) => {
   const [activeMenuId, setActiveMenuId] = useState(null);
 
   const getPriorityStyle = (priority) => {
@@ -173,6 +173,15 @@ export const CaseTable = ({ cases = [], onView, onStatusChange }) => {
                         >
                           <Eye size={16} />
                         </button>
+                        {onDelete && (
+                          <button
+                            onClick={() => onDelete(c)}
+                            title="Delete Case"
+                            className="p-1.5 hover:bg-rose-50 rounded-lg text-slate-400 hover:text-rose-600 transition-colors"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
 
                         <div className="relative">
                           <button
@@ -221,10 +230,18 @@ export const CaseTable = ({ cases = [], onView, onStatusChange }) => {
                                 </button>
                                 <button
                                   onClick={() => { onStatusChange(c.id, 'Closed'); setActiveMenuId(null); }}
-                                  className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg"
+                                  className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 rounded-lg"
                                 >
-                                  <CheckCircle size={14} className="text-rose-500" /> Close Case
+                                  <CheckCircle size={14} className="text-emerald-500" /> Close Case
                                 </button>
+                                {onDelete && (
+                                  <button
+                                    onClick={() => { onDelete(c); setActiveMenuId(null); }}
+                                    className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg"
+                                  >
+                                    <Trash2 size={14} className="text-rose-500" /> Delete Case
+                                  </button>
+                                )}
                               </div>
                             </>
                           )}

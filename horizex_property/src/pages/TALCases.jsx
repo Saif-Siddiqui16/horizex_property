@@ -361,7 +361,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
       if (editingLawyer) {
         await api.put(`/admin/tal-cases/lawyers/${editingLawyer.id}`, lawyerForm);
       } else {
-        await api.post('/admin/tal-cases/lawyers`, lawyerForm);
+        await api.post('/admin/tal-cases/lawyers', lawyerForm);
       }
       setEditingLawyer(null);
       setLawyerForm({ name: '', firm: '', phone: '', email: '' });
@@ -1251,10 +1251,133 @@ const [activeTab, setActiveTab] = useState(defaultTab);
         </div>
 
       )}
+      {/* Manage Lawyers Modal */}
+      {showLawyersModal && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="p-5 bg-slate-900 text-white flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <Scale size={18} />
+                <h3 className="text-base font-bold">Manage Lawyers</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLawyersModal(false);
+                  setEditingLawyer(null);
+                  setLawyerForm({ name: "", firm: "", phone: "", email: "" });
+                }}
+                className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-300"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
+              <form onSubmit={handleSaveLawyer} className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Lawyer Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={lawyerForm.name}
+                    onChange={(e) => setLawyerForm({ ...lawyerForm, name: e.target.value })}
+                    placeholder="e.g. Me. Jean Tremblay"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Law Firm</label>
+                  <input
+                    type="text"
+                    value={lawyerForm.firm}
+                    onChange={(e) => setLawyerForm({ ...lawyerForm, firm: e.target.value })}
+                    placeholder="e.g. Tremblay Legal Group"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Phone</label>
+                  <input
+                    type="text"
+                    value={lawyerForm.phone}
+                    onChange={(e) => setLawyerForm({ ...lawyerForm, phone: e.target.value })}
+                    placeholder="514-555-0101"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={lawyerForm.email}
+                    onChange={(e) => setLawyerForm({ ...lawyerForm, email: e.target.value })}
+                    placeholder="lawyer@firm.ca"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
+                  {editingLawyer && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditingLawyer(null);
+                        setLawyerForm({ name: "", firm: "", phone: "", email: "" });
+                      }}
+                      className="text-xs font-bold"
+                    >
+                      Cancel Edit
+                    </Button>
+                  )}
+                  <Button type="submit" variant="primary" disabled={savingLawyer} className="text-xs font-bold">
+                    {savingLawyer ? "Saving..." : editingLawyer ? "Update Lawyer" : "Add Lawyer"}
+                  </Button>
+                </div>
+              </form>
+
+              <div className="space-y-2">
+                <h4 className="text-xs font-black text-slate-500 uppercase tracking-wider">Saved Lawyers ({lawyers.length})</h4>
+                {lawyers.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic py-4 text-center">No lawyers added yet.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                    {lawyers.map((l) => (
+                      <div key={l.id} className="p-3 bg-white flex items-center justify-between gap-3 hover:bg-slate-50">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-800 truncate">{l.name} {l.firm ? `(${l.firm})` : ""}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{[l.phone, l.email].filter(Boolean).join(" • ") || "No contact info"}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingLawyer(l);
+                              setLawyerForm({ name: l.name || "", firm: l.firm || "", phone: l.phone || "", email: l.email || "" });
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px] font-bold"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteLawyer(l)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </>
-
   );
-
 };
 
