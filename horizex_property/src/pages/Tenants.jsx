@@ -1608,9 +1608,9 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
 
   const [tenantData, setTenantData] = useState({
     ...tenant,
-    email: tenant.email || `${tenant.name?.toLowerCase().replace(' ', '.') || ''}@example.com`,
-    phone: tenant.phone || '+1 (555) 012-3456',
-    leaseStatus: tenant.leaseStatus || 'Active'
+    email: tenant.email || '',
+    phone: tenant.phone || '',
+    leaseStatus: tenant.leaseStatus || ''
   });
   const [documents, setDocuments] = useState(tenant.documents || []);
   const [policies, setPolicies] = useState(tenant.insurance || []);
@@ -1618,12 +1618,18 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
 
   useEffect(() => {
     if (liveTenant) {
+      const activeLease = liveTenant.leases?.find(l => String(l.status || '').toUpperCase() === 'ACTIVE');
+      const draftLease = liveTenant.leases?.find(l => String(l.status || '').toUpperCase() === 'DRAFT');
+      const fallbackLease = liveTenant.leases?.[0];
+      const displayLease = activeLease || draftLease || fallbackLease;
       setTenantData({
         ...liveTenant,
         name: liveTenant.name || `${liveTenant.firstName || ''} ${liveTenant.lastName || ''}`.trim(),
-        leaseStatus: liveTenant.type === 'RESIDENT' ? 'Occupant' : (liveTenant.leases?.find(l => l.status === 'Active')?.status || liveTenant.leases?.find(l => l.status === 'DRAFT')?.status || 'Inactive'),
-        property: liveTenant.leases?.find(l => l.status === 'Active')?.unit?.property?.name || liveTenant.assignedUnit?.property?.name || 'No Property',
-        unit: liveTenant.leases?.find(l => l.status === 'Active')?.unit?.unitNumber || liveTenant.leases?.find(l => l.status === 'Active')?.unit?.name || liveTenant.assignedUnit?.unitNumber || liveTenant.assignedUnit?.name || 'No Unit'
+        leaseStatus: liveTenant.type === 'RESIDENT'
+          ? 'Occupant'
+          : (activeLease ? 'Active' : draftLease ? 'Draft' : 'Inactive'),
+        property: displayLease?.unit?.property?.name || liveTenant.assignedUnit?.property?.name || 'No Property',
+        unit: displayLease?.unit?.unitNumber || displayLease?.unit?.name || liveTenant.assignedUnit?.unitNumber || liveTenant.assignedUnit?.name || 'No Unit'
       });
       setDocuments(liveTenant.documents || []);
       setPolicies(liveTenant.insurances || liveTenant.insurance || []);
@@ -1658,12 +1664,19 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
   const [rentInput, setRentInput] = useState('');
   const [previewUrl, setPreviewUrl] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [selectedDocFile, setSelectedDocFile] = useState(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
 
   useEffect(() => {
     let url = null;
     const loadPreview = async () => {
       if (!viewingDoc) {
         setPreviewUrl(null);
+        return;
+      }
+
+      if (viewingDoc.fileUrl && viewingDoc.fileUrl.startsWith('http')) {
+        setPreviewUrl(viewingDoc.fileUrl);
         return;
       }
 
@@ -1691,7 +1704,13 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
 
   const deleteDoc = async (id) => {
     if (await popupConfirm('Are you sure you want to delete this document?')) {
-      setDocuments(documents.filter(d => d.id !== id));
+      try {
+        await api.delete(`/api/admin/documents/${id}`);
+        setDocuments(prev => prev.filter(d => d.id !== id));
+        fetchTenantData();
+      } catch (err) {
+        popupAlert(err?.response?.data?.message || 'Failed to delete document.');
+      }
     }
   };
 
@@ -1759,18 +1778,46 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
     setEditingPolicy(null);
   };
 
-  const handleSaveDocument = (e) => {
+  const handleSaveDocument = async (e) => {
     e.preventDefault();
     const form = e.target;
-    const newDoc = {
-      id: Date.now(),
-      name: form.docName.value || 'New Document.pdf',
-      type: form.docType.value,
-      expiryDate: form.expiryDate.value,
-      date: new Date().toISOString().split('T')[0]
-    };
-    setDocuments([...documents, newDoc]);
-    setShowAddDocument(false);
+    const file = selectedDocFile || form.docFile?.files?.[0];
+    if (!file) {
+      popupAlert('Please choose a file to upload.');
+      return;
+    }
+
+    try {
+      setUploadingDoc(true);
+      const fileBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      await api.post('/api/admin/documents', {
+        name: form.docName.value.trim() || file.name,
+        type: form.docType.value,
+        expiryDate: form.expiryDate.value || null,
+        fileBase64,
+        fileSize: `${(file.size / (1024 * 1024)).toFixed(2)} MB`,
+        mimeType: file.type || 'application/pdf',
+        companyId: tenantData.companyId || null,
+        links: [{ entityType: 'USER', entityId: tenantData.id }],
+      });
+
+      await fetchTenantData();
+      setSelectedDocFile(null);
+      setShowAddDocument(false);
+      form.reset();
+      popupAlert('Document uploaded to Cloudinary successfully.');
+    } catch (err) {
+      console.error('Failed to upload tenant document:', err);
+      popupAlert(err?.response?.data?.message || err?.message || 'Failed to upload document.');
+    } finally {
+      setUploadingDoc(false);
+    }
   };
 
   const handleSaveTicket = async (e) => {
@@ -1926,8 +1973,8 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
               <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
                 <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Status</h4>
                 <div className="flex items-center gap-2">
-                  <div className={`w-2.5 h-2.5 rounded-full ${tenantData.leaseStatus === 'Active' ? 'bg-emerald-500' : 'bg-red-500'}`}></div>
-                  <span className="font-semibold text-slate-700">{tenantData.leaseStatus}</span>
+                  <div className={`w-2.5 h-2.5 rounded-full ${String(tenantData.leaseStatus || '').toUpperCase() === 'ACTIVE' ? 'bg-emerald-500' : 'bg-red-500'}`}></div>
+                  <span className="font-semibold text-slate-700">{tenantData.leaseStatus || 'Inactive'}</span>
                 </div>
               </div>
               <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
@@ -2658,13 +2705,23 @@ const TenantDetail = ({ tenant, onBack, onSendInvite, onEdit, allUnits = [] }) =
                   </div>
                   <div className="p-6 border-2 border-dashed border-slate-100 rounded-2xl flex flex-col items-center justify-center gap-2 hover:border-indigo-200 transition-all group cursor-pointer relative">
                     <Upload size={24} className="text-slate-300 group-hover:text-indigo-400 transition-all" />
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Choose File</p>
-                    <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" />
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider text-center">
+                      {selectedDocFile ? selectedDocFile.name : 'Choose File (PDF or Image)'}
+                    </p>
+                    <input
+                      type="file"
+                      name="docFile"
+                      accept=".pdf,image/*"
+                      onChange={(e) => setSelectedDocFile(e.target.files?.[0] || null)}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
                   </div>
                 </div>
                 <div className="flex gap-3 mt-8">
-                  <Button type="button" variant="secondary" className="flex-1" onClick={() => setShowAddDocument(false)}>Cancel</Button>
-                  <Button type="submit" variant="primary" className="flex-1">Upload</Button>
+                  <Button type="button" variant="secondary" className="flex-1" onClick={() => { setSelectedDocFile(null); setShowAddDocument(false); }}>Cancel</Button>
+                  <Button type="submit" variant="primary" className="flex-1" disabled={uploadingDoc}>
+                    {uploadingDoc ? 'Uploading...' : 'Upload'}
+                  </Button>
                 </div>
               </form>
             </div>

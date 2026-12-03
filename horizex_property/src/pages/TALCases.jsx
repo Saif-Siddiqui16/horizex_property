@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 
 import { Button } from '../components/Button';
 
-import { Search, Plus, Filter, Gavel, Calendar, ClipboardList, TrendingUp, X, Download, FileText, Pencil, Trash2 } from 'lucide-react';
+import { Search, Plus, Filter, Gavel, Calendar, ClipboardList, TrendingUp, X, Download, FileText, Trash2, Edit2, Scale } from 'lucide-react';
 
 import { TAL_CASE_STATUSES, TAL_CASE_PRIORITIES } from '../constants/talCases';
 
@@ -25,7 +25,7 @@ import { DashboardTasksWidget } from '../components/tal/DashboardTasksWidget';
 import { CaseOverviewSteps } from '../components/tal/CaseOverviewSteps';
 
 import api from '../api/client';
-import { popupAlert } from '../utils/popup';
+import { popupAlert, popupConfirm } from '../utils/popup';
 
 
 
@@ -58,11 +58,6 @@ const [activeTab, setActiveTab] = useState(defaultTab);
   const [leases, setLeases] = useState([]);
 
   const [lawyers, setLawyers] = useState([]);
-  const [showLawyerModal, setShowLawyerModal] = useState(false);
-  const [editingLawyer, setEditingLawyer] = useState(null);
-  const [lawyerForm, setLawyerForm] = useState({ name: '', firm: '', phone: '', email: '' });
-  const [savingLawyer, setSavingLawyer] = useState(false);
-  const [submittingCase, setSubmittingCase] = useState(false);
 
   const [properties, setProperties] = useState([]);
 
@@ -89,6 +84,10 @@ const [activeTab, setActiveTab] = useState(defaultTab);
   // Modal State
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showLawyersModal, setShowLawyersModal] = useState(false);
+  const [editingLawyer, setEditingLawyer] = useState(null);
+  const [lawyerForm, setLawyerForm] = useState({ name: '', firm: '', phone: '', email: '' });
+  const [savingLawyer, setSavingLawyer] = useState(false);
 
 
 
@@ -127,14 +126,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
         queryParams.companyId = compId;
       }
 
-      const [casesRes, lawyersRes] = await Promise.all([
-        api.get('/admin/tal-cases', { params: queryParams }).catch(() => ({ data: [] })),
-        api.get('/admin/tal-cases/lawyers').catch(() => ({ data: [] })),
-      ]);
-      const apiLawyers = lawyersRes.data?.data || lawyersRes.data || [];
-      if (Array.isArray(apiLawyers)) {
-        setLawyers(apiLawyers);
-      }
+      const casesRes = await api.get('/admin/tal-cases', { params: queryParams }).catch(() => ({ data: [] }));
       const apiCases = casesRes.data?.data || casesRes.data || [];
 
       let formattedCases = apiCases.map(c => ({
@@ -146,8 +138,6 @@ const [activeTab, setActiveTab] = useState(defaultTab);
         tenantName: c.tenantName || (c.tenant ? `${c.tenant.firstName || ''} ${c.tenant.lastName || ''}`.trim() : 'Tenant'),
         propertyName: c.propertyName || c.property?.name || '',
         unitNumber: c.unitNumber || c.unit?.unitNumber || '',
-        assignedLawyerId: c.assignedLawyerId || c.lawyerId || '',
-        assignedLawyerName: c.assignedLawyerName || c.lawyerName || (c.lawyer ? (c.lawyer.firm ? `${c.lawyer.name} (${c.lawyer.firm})` : c.lawyer.name) : ''),
       }));
 
       // Apply company filter strictly if active
@@ -211,17 +201,14 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
     try {
 
-      const [leaseRes, propRes] = await Promise.all([
-
+      const [leaseRes, propRes, lawyerRes] = await Promise.all([
         api.get('/api/admin/leases'),
-
-        api.get('/api/admin/properties')
-
+        api.get('/api/admin/properties'),
+        api.get('/admin/tal-cases/lawyers').catch(() => ({ data: [] }))
       ]);
-
       setLeases(leaseRes.data?.data || leaseRes.data || []);
-
       setProperties(propRes.data?.data || propRes.data || []);
+      setLawyers(lawyerRes.data?.data || lawyerRes.data || []);
 
     } catch (e) {
 
@@ -335,22 +322,8 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
 
   const handleStatusChange = async (caseId, newStatus) => {
-
     try {
-
-      const currentLocal = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-
-      const idx = currentLocal.findIndex(c => String(c.id) === String(caseId));
-
-      if (idx !== -1) {
-
-        currentLocal[idx].status = newStatus;
-
-        localStorage.setItem('mock_tal_cases', JSON.stringify(currentLocal));
-
-      }
-
-      await api.put(`/admin/tal-cases/${caseId}`, { status: newStatus }).catch(() => {});
+      await api.put(`/admin/tal-cases/${caseId}`, { status: newStatus });
 
       loadData();
 
@@ -364,195 +337,136 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
 
 
+
+  const handleDeleteCase = async (caseItem) => {
+    const label = caseItem?.caseNumber || caseItem?.docketNumber || 'this TAL case';
+    if (!(await popupConfirm(`Are you sure you want to permanently delete ${label}?`))) return;
+    try {
+      await api.delete(`/admin/tal-cases/${caseItem.id}`);
+      popupAlert(`Case ${label} deleted.`);
+      loadData();
+    } catch (e) {
+      popupAlert(e?.response?.data?.message || e?.message || 'Failed to delete TAL case.');
+    }
+  };
+
+  const handleSaveLawyer = async (e) => {
+    e.preventDefault();
+    if (!lawyerForm.name.trim()) {
+      popupAlert('Lawyer name is required.');
+      return;
+    }
+    try {
+      setSavingLawyer(true);
+      if (editingLawyer) {
+        await api.put(`/admin/tal-cases/lawyers/${editingLawyer.id}`, lawyerForm);
+      } else {
+        await api.post('/admin/tal-cases/lawyers`, lawyerForm);
+      }
+      setEditingLawyer(null);
+      setLawyerForm({ name: '', firm: '', phone: '', email: '' });
+      await loadDropdownData();
+      popupAlert(editingLawyer ? 'Lawyer updated.' : 'Lawyer added.');
+    } catch (e) {
+      popupAlert(e?.response?.data?.message || e?.message || 'Failed to save lawyer.');
+    } finally {
+      setSavingLawyer(false);
+    }
+  };
+
+  const handleDeleteLawyer = async (lawyer) => {
+    if (!(await popupConfirm(`Delete lawyer "${lawyer.name}"?`))) return;
+    try {
+      await api.delete(`/admin/tal-cases/lawyers/${lawyer.id}`);
+      await loadDropdownData();
+      popupAlert('Lawyer deleted.');
+    } catch (e) {
+      popupAlert(e?.response?.data?.message || e?.message || 'Failed to delete lawyer.');
+    }
+  };
   const handleCreateCaseSubmit = async (e, isDraft = false) => {
     if (e) e.preventDefault();
-    if (submittingCase) return;
-
-    if (!formSubject || !formLeaseId || !formLawyerId) {
-
-      popupAlert('Please fill out Subject, Lease, and Lawyer details.');
-
+    if (!formSubject || !formLeaseId) {
+      popupAlert('Please fill out Subject and select an Active Lease.');
       return;
-
     }
 
-
-
     const matchedLease = leases.find(l => String(l.id) === String(formLeaseId));
-
+    if (!matchedLease) {
+      popupAlert('Selected lease not found.');
+      return;
+    }
     const matchedLawyer = lawyers.find(l => String(l.id) === String(formLawyerId));
 
-
-
     const generatedCaseNum = `TAL-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
-
-    const newCaseId = `tal-case-${Date.now()}`;
-
-
+    const resolvedPropertyId = matchedLease.propertyId || matchedLease.unit?.propertyId || matchedLease.unit?.property?.id || null;
+    const resolvedUnitId = matchedLease.unitId || matchedLease.unit?.id || null;
+    const resolvedTenantId = matchedLease.tenantId || matchedLease.tenant?.id || null;
+    const resolvedLawyerName = matchedLawyer ? (matchedLawyer.firm ? `${matchedLawyer.name} (${matchedLawyer.firm})` : matchedLawyer.name) : null;
 
     const newCasePayload = {
-
-      id: newCaseId,
-
       caseNumber: generatedCaseNum,
-
       docketNumber: generatedCaseNum,
-
-      companyId: matchedLease?.companyId || 1,
-
-      propertyId: matchedLease?.propertyId || (properties[0]?.id || '1'),
-
-      propertyName: matchedLease?.propertyName || matchedLease?.property?.name || 'Parkview Heights',
-
-      unitId: matchedLease?.unitId || matchedLease?.unit?.id || '1',
-
-      unitNumber: matchedLease?.unitNumber || matchedLease?.unit?.unitNumber || 'Unit 101',
-
-      tenantId: matchedLease?.tenantId || matchedLease?.tenant?.id || '1',
-
-      tenantName: matchedLease?.tenantName || (matchedLease?.tenant ? `${matchedLease.tenant.firstName || ''} ${matchedLease.tenant.lastName || ''}`.trim() : 'John Doe'),
-
-      leaseId: matchedLease?.id || formLeaseId,
-
-      renewalId: null,
-
-
-
+      companyId: matchedLease.companyId || matchedLease.unit?.property?.companyId || null,
+      propertyId: resolvedPropertyId,
+      propertyName: matchedLease.propertyName || matchedLease.unit?.property?.name || '',
+      unitId: resolvedUnitId,
+      unitNumber: matchedLease.unitNumber || matchedLease.unit?.unitNumber || '',
+      tenantId: resolvedTenantId,
+      tenantName: matchedLease.tenantName || (matchedLease.tenant ? `${matchedLease.tenant.firstName || ''} ${matchedLease.tenant.lastName || ''}`.trim() : ''),
+      leaseId: matchedLease.id,
       caseType: formCaseType,
-
       reason: formReason,
-
       subject: formSubject,
-
       caseSummary: formDescription,
-
-      status: isDraft ? 'Draft' : 'Preparing Documents',
-
+      status: isDraft ? 'DRAFT' : 'FILED',
       priority: formPriority,
-
       amountOwed: parseFloat(formAmountOwed || '0'),
-
-      expectedFilingDate: formExpectedFilingDate,
-
+      expectedFilingDate: formExpectedFilingDate || null,
       internalNotes: formInternalNotes,
-
-      
-
-      monthlyRent: matchedLease?.monthlyRent || 1200,
-
+      monthlyRent: Number(matchedLease.monthlyRent || matchedLease.rentAmount || 0),
       outstandingRent: parseFloat(formAmountOwed || '0'),
-
-      filingFee: 98,
-
-      legalFees: 350,
-
-      amountClaimed: parseFloat(formAmountOwed || '0') + 98 + 350,
-
-      recoveredAmount: 0,
-
-      paymentStatus: parseFloat(formAmountOwed || '0') > 0 ? 'Unpaid' : 'No Balance',
-
-
-
-      filedDate: isDraft ? null : new Date().toLocaleDateString('en-CA'),
-
+      amountClaimed: parseFloat(formAmountOwed || '0'),
       filingDate: formExpectedFilingDate ? new Date(formExpectedFilingDate).toISOString() : new Date().toISOString(),
-
-      assignedManagerId: 'usr-001',
-
-      assignedManagerName: 'Admin Administrator',
-
       lawyerId: formLawyerId || null,
-      lawyerName: matchedLawyer ? (matchedLawyer.firm ? `${matchedLawyer.name} (${matchedLawyer.firm})` : matchedLawyer.name) : null,
-      assignedLawyerId: formLawyerId,
-
-      assignedLawyerName: matchedLawyer ? (matchedLawyer.firm ? `${matchedLawyer.name} (${matchedLawyer.firm})` : matchedLawyer.name) : '',
-
-      nextHearingDate: null,
-
-      courtRoom: null,
-
-      judgeId: null,
-
-      judgeName: null,
-
-      createdAt: new Date().toISOString()
-
+      lawyerName: resolvedLawyerName,
+      assignedLawyerId: formLawyerId || null,
+      assignedLawyerName: resolvedLawyerName,
     };
 
-
-
-    // Resilient local save so newly created case appears immediately
-
-    const currentLocal = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-
-    currentLocal.unshift(newCasePayload);
-
-    localStorage.setItem('mock_tal_cases', JSON.stringify(currentLocal));
-
-
-
-    // Backend API sync
-    setSubmittingCase(true);
     try {
       await api.post('/admin/tal-cases', newCasePayload);
     } catch (apiErr) {
-      console.warn('Backend sync note (saved locally):', apiErr);
-    } finally {
-      setSubmittingCase(false);
+      console.error('Failed to file TAL case:', apiErr);
+      popupAlert(apiErr?.response?.data?.message || apiErr?.message || 'Failed to save TAL Case to database.');
+      return;
     }
 
-
-
     setShowCreateModal(false);
-
-    
-
-    // Reset inputs
-
     setFormSubject('');
-
     setFormLeaseId('');
-
     setFormLawyerId('');
-
     setFormCaseType('Non-Payment of Rent');
-
     setFormReason('');
-
     setFormDescription('');
-
     setFormPriority('MEDIUM');
-
     setFormAmountOwed('');
-
     setFormExpectedFilingDate('');
-
     setFormInternalNotes('');
 
-
-
     loadData();
-
     popupAlert(isDraft ? 'Case draft saved successfully.' : 'TAL Case filed successfully.');
-
   };
 
 
 
   const handleCompleteTask = async (taskId) => {
     try {
-      const currentLocal = JSON.parse(localStorage.getItem('mock_tal_cases') || '[]');
-      currentLocal.forEach(c => {
-        if (c.tasks) {
-          const t = c.tasks.find(x => String(x.id) === String(taskId));
-          if (t) t.status = 'COMPLETED';
-        }
-      });
-      localStorage.setItem('mock_tal_cases', JSON.stringify(currentLocal));
-    } catch (e) {}
-    await api.put(`/admin/tal-cases/tasks/${taskId}`, { status: 'COMPLETED' }).catch(() => {});
-    loadData();
+      await api.put(`/admin/tal-cases/tasks/${taskId}`, { status: 'COMPLETED' });
+      loadData();
+    } catch (e) {
+      popupAlert(e?.response?.data?.message || 'Failed to update task.');
+    }
   };
 
 
@@ -641,9 +555,9 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
         {/* Tab Selection Bar */}
 
-        <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center bg-white p-3 sm:p-4 rounded-[22px] border border-slate-200 shadow-sm gap-3">
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center bg-white p-3 sm:p-4 rounded-[22px] border border-slate-200 shadow-sm gap-3">
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+          <div className="grid grid-cols-2 sm:flex gap-2">
 
             {[
 
@@ -651,9 +565,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
               { id: 'cases', label: 'All Cases', icon: Gavel },
 
-              { id: 'calendar', label: 'Hearings', icon: Calendar },
-
-              { id: 'tasks', label: 'Action Tasks', icon: ClipboardList }
+              { id: 'calendar', label: 'Hearings', icon: Calendar }
 
             ].map(tab => (
 
@@ -665,7 +577,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
                 onClick={() => setActiveTab(tab.id)}
 
-                className="text-xs font-bold justify-center whitespace-nowrap"
+                className="text-xs font-bold justify-center"
 
               >
 
@@ -681,21 +593,28 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
 
 
-          <Button
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <Button
+              variant="secondary"
+              onClick={() => setShowLawyersModal(true)}
+              className="text-xs font-bold justify-center flex-1 sm:flex-initial"
+            >
+              <Scale size={15} className="mr-1.5 shrink-0" />
+              Manage Lawyers
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => setShowCreateModal(true)}
 
-            variant="primary"
-
-            onClick={() => setShowCreateModal(true)}
-
-            className="text-xs font-bold justify-center w-full lg:w-auto whitespace-nowrap shrink-0"
+            className="text-xs font-bold justify-center w-full sm:w-auto"
 
           >
 
             <Plus size={16} className="mr-1.5 shrink-0" />
 
             File TAL Case
-
-          </Button>
+            </Button>
+          </div>
 
         </div>
 
@@ -732,16 +651,6 @@ const [activeTab, setActiveTab] = useState(defaultTab);
                   selectedCaseId={cases[0]?.id}
 
                 />
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-
-                  <CaseStatusChart statusBreakdown={statusBreakdown} />
-
-                  <UpcomingHearingsWidget hearings={upcomingHearings.slice(0, 3)} />
-
-                  <UrgentCasesWidget cases={urgentCases} onView={handleViewDetail} />
-
-                </div>
 
               </div>
 
@@ -974,7 +883,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
                   onView={handleViewDetail}
 
                   onStatusChange={handleStatusChange}
-
+                  onDelete={handleDeleteCase}
                 />
 
               </div>
@@ -991,195 +900,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
             )}
 
-
-
-            {/* Action Tasks Tab */}
-
-            {activeTab === 'tasks' && (
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                <div className="lg:col-span-2">
-
-                  <DashboardTasksWidget tasks={overdueTasks} onCompleteTask={handleCompleteTask} />
-
-                </div>
-
-                <div className="bg-slate-950 rounded-[22px] p-6 text-white flex flex-col justify-between">
-
-                  <div>
-
-                    <h3 className="text-sm font-black uppercase tracking-wider mb-2">Legal Management Checklist</h3>
-
-                    <p className="text-xs text-slate-400 font-medium">Verify court filings are submitted 15 days before hearings.</p>
-
-                  </div>
-
-                  <div className="mt-5">
-
-                    <Button onClick={() => setActiveTab('cases')} className="w-full text-xs font-bold bg-zinc-900 border-none hover:bg-zinc-800">Open Case List</Button>
-
-                  </div>
-
-                </div>
-
-              </div>
-
-            )}
-
-            {showLawyerModal && (
-        <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-black text-slate-900">Manage Attorneys</h3>
-              <button
-                type="button"
-                onClick={() => setShowLawyerModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!lawyerForm.name.trim()) return;
-                try {
-                  setSavingLawyer(true);
-                  if (editingLawyer) {
-                    const res = await api.put(`/admin/tal-cases/lawyers/${editingLawyer.id}`, lawyerForm);
-                    const updated = res.data?.data || res.data;
-                    setLawyers((prev) => prev.map((l) => (l.id === editingLawyer.id ? updated : l)));
-                  } else {
-                    const res = await api.post('/admin/tal-cases/lawyers', lawyerForm);
-                    const created = res.data?.data || res.data;
-                    setLawyers((prev) => [...prev, created]);
-                    if (created?.id) setFormLawyerId(created.id);
-                  }
-                  setEditingLawyer(null);
-                  setLawyerForm({ name: '', firm: '', phone: '', email: '' });
-                } catch (err) {
-                  popupAlert(err?.response?.data?.message || 'Failed to save attorney');
-                } finally {
-                  setSavingLawyer(false);
-                }
-              }}
-              className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200"
-            >
-              <p className="text-[11px] font-bold text-slate-500 uppercase">
-                {editingLawyer ? 'Edit Attorney' : 'Add New Attorney'}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Attorney Name *"
-                  value={lawyerForm.name}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, name: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-                <input
-                  type="text"
-                  placeholder="Law Firm"
-                  value={lawyerForm.firm}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, firm: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-                <input
-                  type="text"
-                  placeholder="Phone"
-                  value={lawyerForm.phone}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, phone: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={lawyerForm.email}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, email: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                {editingLawyer && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingLawyer(null);
-                      setLawyerForm({ name: '', firm: '', phone: '', email: '' });
-                    }}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
-                  >
-                    Cancel Edit
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={savingLawyer}
-                  className="px-4 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-                >
-                  {savingLawyer ? 'Saving...' : editingLawyer ? 'Update Attorney' : 'Add Attorney'}
-                </button>
-              </div>
-            </form>
-
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold text-slate-400 uppercase">Saved Attorneys ({lawyers.length})</p>
-              {lawyers.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-4 text-center">No attorneys added yet.</p>
-              ) : (
-                lawyers.map((l) => (
-                  <div key={l.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white">
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">{l.name}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {[l.firm, l.phone, l.email].filter(Boolean).join(' • ') || 'No firm/contact details'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingLawyer(l);
-                          setLawyerForm({
-                            name: l.name || '',
-                            firm: l.firm || '',
-                            phone: l.phone || '',
-                            email: l.email || '',
-                          });
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
-                        title="Edit Attorney"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await api.delete(`/admin/tal-cases/lawyers/${l.id}`);
-                            setLawyers((prev) => prev.filter((item) => item.id !== l.id));
-                            if (String(formLawyerId) === String(l.id)) setFormLawyerId('');
-                          } catch (err) {
-                            popupAlert(err?.response?.data?.message || 'Failed to delete attorney');
-                          }
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        title="Delete Attorney"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-    </>
+          </>
 
         )}
 
@@ -1241,7 +962,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
                     {leases.map(l => (
 
-                      <option key={l.id} value={l.id}>{l.tenantName} - {l.propertyName} ({l.unitNumber})</option>
+                      <option key={l.id} value={l.id}>{l.tenantName || (l.tenant ? `${l.tenant.firstName || ''} ${l.tenant.lastName || ''}`.trim() : 'Tenant')} - {l.propertyName || l.unit?.property?.name || ''} ({l.unitNumber || l.unit?.unitNumber || ''})</option>
 
                     ))}
 
@@ -1253,25 +974,8 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
                 <div>
 
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase block">Assigned Lawyer</label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingLawyer(null);
-                        setLawyerForm({ name: '', firm: '', phone: '', email: '' });
-                        setShowLawyerModal(true);
-                      }}
-                      className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-0.5 cursor-pointer"
-                    >
-                      <Plus size={11} /> Manage Attorneys
-                    </button>
-                  </div>
-
+                  <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Assigned Lawyer (Optional)</label>
                   <select
-
-                    required
-
                     value={formLawyerId}
 
                     onChange={(e) => setFormLawyerId(e.target.value)}
@@ -1280,11 +984,11 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
                   >
 
-                    <option value="">-- Choose Attorney Counsel --</option>
+                    <option value="">-- Optional (No Lawyer) --</option>
 
                     {lawyers.map(l => (
 
-                      <option key={l.id} value={l.id}>{l.firm ? `${l.name} (${l.firm})` : l.name}</option>
+                      <option key={l.id} value={l.id}>{l.name} ({l.firm})</option>
 
                     ))}
 
@@ -1422,7 +1126,7 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
                     type="number"
 
-                    placeholder="1150"
+                    placeholder="0.00"
 
                     value={formAmountOwed}
 
@@ -1528,11 +1232,16 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
 
 
-              <div className="pt-2 flex items-center justify-end gap-3">
-                <Button type="button" onClick={() => setShowCreateModal(false)} variant="secondary" className="px-5 text-xs font-bold">Cancel</Button>
-                <Button type="submit" variant="primary" disabled={submittingCase} className="px-6 text-xs font-bold">
-                  {submittingCase ? 'Filing...' : 'File TAL Case'}
-                </Button>
+              <div className="pt-2 flex flex-wrap gap-3">
+
+                <Button onClick={() => setShowCreateModal(false)} variant="secondary" className="flex-1 text-xs font-bold">Cancel</Button>
+
+                <Button onClick={() => handleCreateCaseSubmit(null, true)} variant="secondary" className="flex-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200">Save Draft</Button>
+
+                <Button onClick={() => handleCreateCaseSubmit(null, false)} variant="secondary" className="flex-1 text-xs font-bold bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100">Generate Documents</Button>
+
+                <Button type="submit" variant="primary" className="flex-1 text-xs font-bold">File TAL Case</Button>
+
               </div>
 
             </form>
@@ -1541,158 +1250,6 @@ const [activeTab, setActiveTab] = useState(defaultTab);
 
         </div>
 
-      )}
-
-      {showLawyerModal && (
-        <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-black text-slate-900">Manage Attorneys</h3>
-              <button
-                type="button"
-                onClick={() => setShowLawyerModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!lawyerForm.name.trim()) return;
-                try {
-                  setSavingLawyer(true);
-                  if (editingLawyer) {
-                    const res = await api.put(`/admin/tal-cases/lawyers/${editingLawyer.id}`, lawyerForm);
-                    const updated = res.data?.data || res.data;
-                    setLawyers((prev) => prev.map((l) => (l.id === editingLawyer.id ? updated : l)));
-                  } else {
-                    const res = await api.post('/admin/tal-cases/lawyers', lawyerForm);
-                    const created = res.data?.data || res.data;
-                    setLawyers((prev) => [...prev, created]);
-                    if (created?.id) setFormLawyerId(created.id);
-                  }
-                  setEditingLawyer(null);
-                  setLawyerForm({ name: '', firm: '', phone: '', email: '' });
-                } catch (err) {
-                  popupAlert(err?.response?.data?.message || 'Failed to save attorney');
-                } finally {
-                  setSavingLawyer(false);
-                }
-              }}
-              className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200"
-            >
-              <p className="text-[11px] font-bold text-slate-500 uppercase">
-                {editingLawyer ? 'Edit Attorney' : 'Add New Attorney'}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Attorney Name *"
-                  value={lawyerForm.name}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, name: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-                <input
-                  type="text"
-                  placeholder="Law Firm"
-                  value={lawyerForm.firm}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, firm: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-                <input
-                  type="text"
-                  placeholder="Phone"
-                  value={lawyerForm.phone}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, phone: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={lawyerForm.email}
-                  onChange={(e) => setLawyerForm((p) => ({ ...p, email: e.target.value }))}
-                  className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                {editingLawyer && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingLawyer(null);
-                      setLawyerForm({ name: '', firm: '', phone: '', email: '' });
-                    }}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
-                  >
-                    Cancel Edit
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={savingLawyer}
-                  className="px-4 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-                >
-                  {savingLawyer ? 'Saving...' : editingLawyer ? 'Update Attorney' : 'Add Attorney'}
-                </button>
-              </div>
-            </form>
-
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold text-slate-400 uppercase">Saved Attorneys ({lawyers.length})</p>
-              {lawyers.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-4 text-center">No attorneys added yet.</p>
-              ) : (
-                lawyers.map((l) => (
-                  <div key={l.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-white">
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">{l.name}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {[l.firm, l.phone, l.email].filter(Boolean).join(' • ') || 'No firm/contact details'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingLawyer(l);
-                          setLawyerForm({
-                            name: l.name || '',
-                            firm: l.firm || '',
-                            phone: l.phone || '',
-                            email: l.email || '',
-                          });
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
-                        title="Edit Attorney"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await api.delete(`/admin/tal-cases/lawyers/${l.id}`);
-                            setLawyers((prev) => prev.filter((item) => item.id !== l.id));
-                            if (String(formLawyerId) === String(l.id)) setFormLawyerId('');
-                          } catch (err) {
-                            popupAlert(err?.response?.data?.message || 'Failed to delete attorney');
-                          }
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        title="Delete Attorney"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
       )}
 
     </>

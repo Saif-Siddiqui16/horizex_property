@@ -1,79 +1,43 @@
 import React from 'react';
-import { Gavel, FileText, FileCheck, Calendar, Clock, Scale, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Gavel, FileCheck, Calendar, CheckCircle2 } from 'lucide-react';
 
 export const TALKPICards = ({ metrics = {}, onFilterClick }) => {
   const cards = [
     {
-      title: 'Open Cases',
+      title: 'Active Cases',
       value: metrics.openCases ?? 0,
-      description: 'Active disputes in progress',
+      description: 'Open & filed legal cases',
       icon: Gavel,
       color: 'bg-indigo-600 text-white',
       filterType: 'status',
       filterValue: 'Open'
     },
     {
-      title: 'Draft Cases',
-      value: metrics.draftCases ?? 0,
-      description: 'Cases being prepared',
-      icon: FileText,
-      color: 'bg-slate-400 text-white',
-      filterType: 'status',
-      filterValue: 'Draft'
-    },
-    {
-      title: 'Filed Cases',
-      value: metrics.filedCases ?? 0,
-      description: 'Submitted to the TAL office',
-      icon: FileCheck,
-      color: 'bg-blue-500 text-white',
-      filterType: 'status',
-      filterValue: 'Filed'
-    },
-    {
       title: 'Hearings Scheduled',
       value: metrics.hearingsScheduled ?? 0,
-      description: 'Court hearings with set dates',
+      description: 'Upcoming court hearing dates',
       icon: Calendar,
       color: 'bg-orange-500 text-white',
       filterType: 'status',
       filterValue: 'Hearing Scheduled'
     },
     {
-      title: 'Awaiting Decision',
-      value: metrics.awaitingDecision ?? 0,
-      description: 'Hearings done, pending outcome',
-      icon: Clock,
-      color: 'bg-amber-500 text-white',
-      filterType: 'status',
-      filterValue: 'Hearing Completed'
-    },
-    {
-      title: 'Orders Issued',
-      value: metrics.ordersIssued ?? 0,
-      description: 'Enforceable orders from judge',
-      icon: Scale,
-      color: 'bg-emerald-600 text-white',
-      filterType: 'status',
-      filterValue: 'Order Issued'
-    },
-    {
       title: 'Closed Cases',
       value: metrics.closedCases ?? 0,
-      description: 'Resolved and archived disputes',
+      description: 'Resolved & archived cases',
       icon: CheckCircle2,
-      color: 'bg-slate-700 text-white',
+      color: 'bg-emerald-600 text-white',
       filterType: 'status',
       filterValue: 'Closed'
     },
     {
-      title: 'Urgent Cases',
-      value: metrics.urgentCases ?? 0,
-      description: 'High priority/risk matters',
-      icon: ShieldAlert,
-      color: 'bg-rose-600 text-white',
-      filterType: 'priority',
-      filterValue: 'Urgent'
+      title: 'Total Cases',
+      value: (metrics.openCases ?? 0) + (metrics.closedCases ?? 0),
+      description: 'All TAL cases on record',
+      icon: FileCheck,
+      color: 'bg-slate-700 text-white',
+      filterType: 'all',
+      filterValue: ''
     }
   ];
 
